@@ -1,0 +1,190 @@
+package com.rainsoundsleep.app.ui
+
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Dashboard
+import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+
+private enum class Tab(val label: String, val icon: ImageVector) {
+    HOME("Start", Icons.Rounded.Dashboard),
+    MIXER("Mixer", Icons.Rounded.Tune),
+    FAVORITES("Favoriten", Icons.Rounded.Favorite),
+    SETTINGS("Einstellungen", Icons.Rounded.Settings),
+}
+
+@Composable
+fun MainScreen(vm: MainViewModel) {
+    val player by vm.player.collectAsState()
+    val favorites by vm.favorites.collectAsState()
+    val settings by vm.settings.collectAsState()
+    val stats by vm.stats.collectAsState()
+
+    var tab by rememberSaveable { mutableStateOf(Tab.HOME) }
+    var sleepMode by rememberSaveable { mutableStateOf(false) }
+    var credits by rememberSaveable { mutableStateOf(false) }
+    var timerSheet by rememberSaveable { mutableStateOf(false) }
+
+    // Android 13+: ask once for the notification (needed for the controls while the screen is off)
+    val context = LocalContext.current
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    LaunchedEffect(Unit) {
+        if (Build.VERSION.SDK_INT >= 33 &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) permission.launch(Manifest.permission.POST_NOTIFICATIONS)
+    }
+
+    if (sleepMode) {
+        SleepScreen(player, settings, vm, onExit = { sleepMode = false })
+        return
+    }
+    if (credits) {
+        BackHandler { credits = false }
+        CreditsScreen(onBack = { credits = false })
+        return
+    }
+    BackHandler(enabled = tab != Tab.HOME) { tab = Tab.HOME }
+
+    Scaffold(
+        containerColor = Color.Transparent,
+        modifier = Modifier.fillMaxSize().background(Rain.background),
+        contentWindowInsets = WindowInsets.safeDrawing,
+        bottomBar = {
+            NavigationBar(containerColor = Rain.Deep.copy(alpha = 0.97f), tonalElevation = 0.dp) {
+                Tab.entries.forEach { t ->
+                    NavigationBarItem(
+                        selected = tab == t, onClick = { tab = t },
+                        icon = { Icon(t.icon, null) }, label = { Text(t.label) },
+                        colors = NavigationBarItemDefaults.colors(indicatorColor = MaterialTheme.colorScheme.primaryContainer),
+                    )
+                }
+            }
+        },
+    ) { padding ->
+        Box(Modifier.padding(padding).fillMaxSize()) {
+            AnimatedContent(tab, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "tab") { t ->
+                when (t) {
+                    Tab.HOME -> DashboardScreen(
+                        player, favorites, stats, vm,
+                        onOpenTimer = { timerSheet = true },
+                        onSleepMode = {
+                            if (!player.isPlaying) vm.toggle()
+                            sleepMode = true
+                        },
+                        onOpenMixer = { tab = Tab.MIXER },
+                    )
+                    Tab.MIXER -> MixerScreen(player, settings.masterVolume, vm)
+                    Tab.FAVORITES -> FavoritesScreen(player, favorites, vm, onOpenMixer = { tab = Tab.MIXER })
+                    Tab.SETTINGS -> SettingsScreen(settings, vm, onCredits = { credits = true })
+                }
+            }
+        }
+    }
+
+    if (timerSheet) {
+        TimerSheet(
+            currentRemaining = player.timerRemainingMs,
+            onDismiss = { timerSheet = false },
+            onSelect = { m -> vm.setTimer(m); timerSheet = false },
+        )
+    }
+}
+
+private data class Credit(val sound: String, val source: String, val author: String, val license: String)
+
+private val credits = listOf(
+    Credit("Regen auf Ziegeldach", "Freesound #466241 „Soft rain on a tile roof“", "richwise", "CC0"),
+    Credit("Regen am Fenster", "Freesound #158689 „Rain from Half Open Window 2“", "RutgerMuller", "CC0"),
+    Credit("Gewitterregen, Donnerrollen 1–6", "Freesound #369547 „Rain and Thunder Ambience Tübingen“", "Sheyvan", "CC0"),
+    Credit("Regen auf dem Dach", "Freesound #394600", "Simon Spiers", "CC0"),
+    Credit("Regen im Garten", "Freesound #524605 „Rain“", "alex36917", "CC BY 4.0"),
+    Credit("Wind", "Freesound #711106", "felix.blume", "CC0"),
+    Credit("Bach", "Freesound #722875 „Relaxing River Sound“", "IceVFX", "CC0"),
+    Credit(
+        "Sanfter Regen, Starkregen, Zelt, Regenschirm, Wald, Kaminfeuer, Nahe Donner 1–3",
+        "Klangsammlung des Open-Source-Projekts Moodist (github.com/remvze/moodist)", "Pixabay / Freesound", "Pixabay-Lizenz bzw. CC0",
+    ),
+    Credit("Endlos-Regen, Regenrinne, Tiefes Rauschen, fernes Grollen", "In Echtzeit synthetisiert", "RainSoundSleep", "—"),
+)
+
+@Composable
+private fun CreditsScreen(onBack: () -> Unit) {
+    Box(Modifier.fillMaxSize().background(Rain.background)) {
+        LazyColumn(
+            Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 48.dp, bottom = 48.dp),
+        ) {
+            item {
+                IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Zurück") }
+                Text("RainSoundSleep", style = MaterialTheme.typography.displaySmall)
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "Regen an, Bildschirm aus, entspannen. Alle Aufnahmen wurden auf 48 kHz gebracht, in der Lautheit angeglichen " +
+                        "(EBU R128) und werden von einer eigenen Klang-Engine abgespielt: Lange, zufällige Ausschnitte werden mit " +
+                        "Equal-Power-Überblendungen aneinandergefügt, sodass sich der Regen nie hörbar wiederholt. Donner wird bei " +
+                        "jedem Einschlag in Entfernung, Tonhöhe, Richtung und Hall neu variiert.",
+                    style = MaterialTheme.typography.bodyMedium, color = Rain.TextDim,
+                )
+                SectionTitle("Klangquellen")
+            }
+            items(credits) { c ->
+                Column(Modifier.fillMaxWidth().padding(bottom = 14.dp)) {
+                    Text(c.sound, style = MaterialTheme.typography.titleMedium)
+                    Text(c.source, style = MaterialTheme.typography.bodyMedium, color = Rain.TextDim)
+                    Text("${c.author} · ${c.license}", style = MaterialTheme.typography.bodyMedium, color = Rain.Drop)
+                }
+            }
+            item {
+                Text(
+                    "Vielen Dank an alle, die ihre Aufnahmen frei zur Verfügung stellen.",
+                    style = MaterialTheme.typography.bodyMedium, color = Rain.TextDim,
+                )
+            }
+        }
+    }
+}

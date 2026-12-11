@@ -1,0 +1,88 @@
+package com.rainsoundsleep.app.audio
+
+import android.content.Context
+import android.media.AudioAttributes
+import android.media.AudioFormat
+import android.media.AudioTrack
+import android.os.Process
+import android.util.Log
+
+/** Runs the [Mixer] on a high priority audio thread and streams it to an [AudioTrack] (48 kHz float stereo). */
+class AudioEngine(context: Context) {
+    val store = PcmStore(context.applicationContext)
+    val mixer = Mixer(
+        requestPcm = { id, cb -> store.request(id, cb) },
+        pcmIfReady = { id -> store.getIfReady(id) },
+        releasePcm = { id -> store.release(id) },
+    )
+
+    @Volatile private var running = false
+    private var thread: Thread? = null
+    private var track: AudioTrack? = null
+
+    val isRunning: Boolean get() = running
+
+    @Synchronized
+    fun start() {
+        if (running) return
+        val format = AudioFormat.Builder()
+            .setEncoding(AudioFormat.ENCODING_PCM_FLOAT)
+            .setSampleRate(SAMPLE_RATE)
+            .setChannelMask(AudioFormat.CHANNEL_OUT_STEREO)
+            .build()
+        val minBytes = AudioTrack.getMinBufferSize(SAMPLE_RATE, AudioFormat.CHANNEL_OUT_STEREO, AudioFormat.ENCODING_PCM_FLOAT)
+        val t = AudioTrack.Builder()
+            .setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_MEDIA)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                    .build()
+            )
+            .setAudioFormat(format)
+            .setTransferMode(AudioTrack.MODE_STREAM)
+            .setBufferSizeInBytes(maxOf(minBytes, SAMPLE_RATE * 8 / 4)) // ~250 ms: robust and battery friendly
+            .setPerformanceMode(AudioTrack.PERFORMANCE_MODE_POWER_SAVING)
+            .build()
+        track = t
+        running = true
+        t.play()
+        thread = Thread({ loop(t) }, "rain-audio").also { it.start() }
+    }
+
+    private fun loop(t: AudioTrack) {
+        Process.setThreadPriority(Process.THREAD_PRIORITY_AUDIO)
+        val frames = 960 // 20 ms
+        val buf = FloatArray(frames * 2)
+        try {
+            while (running) {
+                mixer.render(buf, frames)
+                var off = 0
+                while (off < buf.size && running) {
+                    val w = t.write(buf, off, buf.size - off, AudioTrack.WRITE_BLOCKING)
+                    if (w < 0) {
+                        Log.w("AudioEngine", "write error $w"); running = false; break
+                    }
+                    off += w
+                }
+            }
+        } catch (e: Throwable) {
+            Log.e("AudioEngine", "audio thread crashed", e)
+        }
+    }
+
+    @Synchronized
+    fun stop() {
+        if (!running && thread == null) return
+        running = false
+        thread?.join(1500)
+        thread = null
+        track?.let {
+            try {
+                it.pause(); it.flush(); it.stop()
+            } catch (_: IllegalStateException) {
+            }
+            it.release()
+        }
+        track = null
+    }
+}

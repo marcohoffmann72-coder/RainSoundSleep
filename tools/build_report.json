@@ -1,0 +1,204 @@
+{
+ "rain_roof": {
+  "src": "omarchy-rain.ogg",
+  "window": [
+   17.0,
+   117.0
+  ],
+  "seconds": 100.0,
+  "loudness_in": -20.7,
+  "peak_db": -4.2
+ },
+ "rain_window": {
+  "src": "omarchy-window.ogg",
+  "window": [
+   84.0,
+   184.0
+  ],
+  "seconds": 100.0,
+  "loudness_in": -22.6,
+  "peak_db": -2.2
+ },
+ "rain_storm": {
+  "src": "omarchy-storm.ogg",
+  "window": null,
+  "seconds": 104.5,
+  "loudness_in": -30.6,
+  "peak_db": -1.0
+ },
+ "rain_soft": {
+  "src": "moodist-light-rain.mp3",
+  "window": [
+   48.0,
+   148.0
+  ],
+  "seconds": 100.0,
+  "loudness_in": -30.3,
+  "peak_db": -1.0
+ },
+ "rain_heavy": {
+  "src": "moodist-heavy-rain.mp3",
+  "window": null,
+  "seconds": 21.8,
+  "loudness_in": -19.6,
+  "peak_db": -4.7
+ },
+ "rain_tent": {
+  "src": "moodist-rain-on-tent.mp3",
+  "window": null,
+  "seconds": 82.6,
+  "loudness_in": -31.3,
+  "peak_db": -1.0
+ },
+ "rain_forest": {
+  "src": "moodist-rain-on-leaves.mp3",
+  "window": null,
+  "seconds": 42.2,
+  "loudness_in": -42.6,
+  "peak_db": -1.0
+ },
+ "rain_umbrella": {
+  "src": "moodist-rain-on-umbrella.mp3",
+  "window": null,
+  "seconds": 26.6,
+  "loudness_in": -34.5,
+  "peak_db": -1.0
+ },
+ "rain_rooftop": {
+  "src": "rooftop.ogg",
+  "window": null,
+  "seconds": 75.0,
+  "loudness_in": -23.0,
+  "peak_db": -2.0
+ },
+ "rain_garden": {
+  "src": "blanket-rain.ogg",
+  "window": [
+   12.0,
+   112.0
+  ],
+  "seconds": 100.0,
+  "loudness_in": -26.9,
+  "peak_db": -2.2
+ },
+ "wind": {
+  "src": "omarchy-wind.ogg",
+  "window": [
+   166.0,
+   256.0
+  ],
+  "seconds": 90.0,
+  "loudness_in": -17.9,
+  "peak_db": -5.9
+ },
+ "fireplace": {
+  "src": "moodist-campfire.mp3",
+  "window": [
+   17.0,
+   107.0
+  ],
+  "seconds": 90.0,
+  "loudness_in": -35.1,
+  "peak_db": -1.0
+ },
+ "stream": {
+  "src": "omarchy-stream.ogg",
+  "window": [
+   2.0,
+   77.0
+  ],
+  "seconds": 75.0,
+  "loudness_in": -20.4,
+  "peak_db": -7.8
+ },
+ "thunder_near_1": {
+  "src": "moodist-thunder.mp3",
+  "window": [
+   0.4,
+   20.6
+  ],
+  "seconds": 20.2,
+  "loudness_in": -20.0,
+  "peak_db": -2.2
+ },
+ "thunder_near_2": {
+  "src": "moodist-thunder.mp3",
+  "window": [
+   20.8,
+   40.6
+  ],
+  "seconds": 19.8,
+  "loudness_in": -21.6,
+  "peak_db": -1.0
+ },
+ "thunder_near_3": {
+  "src": "moodist-thunder.mp3",
+  "window": [
+   40.6,
+   68.4
+  ],
+  "seconds": 27.8,
+  "loudness_in": -21.7,
+  "peak_db": -1.0
+ },
+ "thunder_roll_1": {
+  "src": "omarchy-storm.ogg",
+  "window": [
+   81.0,
+   105.0
+  ],
+  "seconds": 24.0,
+  "loudness_in": -31.6,
+  "peak_db": -1.0
+ },
+ "thunder_roll_2": {
+  "src": "omarchy-storm.ogg",
+  "window": [
+   141.5,
+   161.0
+  ],
+  "seconds": 19.5,
+  "loudness_in": -37.1,
+  "peak_db": -1.0
+ },
+ "thunder_roll_3": {
+  "src": "omarchy-storm.ogg",
+  "window": [
+   182.5,
+   203.0
+  ],
+  "seconds": 20.5,
+  "loudness_in": -32.0,
+  "peak_db": -2.6
+ },
+ "thunder_roll_4": {
+  "src": "omarchy-storm.ogg",
+  "window": [
+   229.5,
+   262.0
+  ],
+  "seconds": 32.5,
+  "loudness_in": -19.6,
+  "peak_db": -2.1
+ },
+ "thunder_roll_5": {
+  "src": "omarchy-storm.ogg",
+  "window": [
+   271.0,
+   304.0
+  ],
+  "seconds": 33.0,
+  "loudness_in": -15.8,
+  "peak_db": -4.6
+ },
+ "thunder_roll_6": {
+  "src": "omarchy-storm.ogg",
+  "window": [
+   317.0,
+   337.0
+  ],
+  "seconds": 20.0,
+  "loudness_in": -34.3,
+  "peak_db": -1.0
+ }
+}

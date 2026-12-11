@@ -1,0 +1,248 @@
+package com.rainsoundsleep.app.audio
+
+import java.util.concurrent.ConcurrentHashMap
+import kotlin.math.abs
+import kotlin.math.exp
+import kotlin.math.ln
+import kotlin.math.max
+
+/**
+ * The complete sound engine without any Android dependency (so it can be tested on the JVM).
+ * Renders interleaved stereo float frames at 48 kHz.
+ */
+class Mixer(
+    private val requestPcm: (asset: String, onReady: (PcmData) -> Unit) -> Unit,
+    private val pcmIfReady: (asset: String) -> PcmData?,
+    private val releasePcm: (asset: String) -> Unit = {},
+    seed: Long = System.nanoTime(),
+) {
+    private val rng = Rng(seed)
+
+    // ---------- settings written from the UI thread ----------
+    private val volumes = ConcurrentHashMap<String, Float>()
+    @Volatile var indoor = 0f
+    @Volatile var liveliness = 0.5f
+    @Volatile var master = 1f
+    @Volatile var duck = 1f
+
+    val thunder = ThunderEngine(rng) { id -> pcmIfReady(id) ?: run { requestPcm(id) {}; null } }
+
+    fun setVolumes(map: Map<String, Float>) {
+        for (def in SoundCatalog.layers) volumes[def.id] = (map[def.id] ?: 0f).coerceIn(0f, 1f)
+    }
+
+    fun setVolume(id: String, v: Float) {
+        volumes[id] = v.coerceIn(0f, 1f)
+    }
+
+    // ---------- fade envelope (start / pause / sleep timer) ----------
+    @Volatile private var fadeTarget = 0f
+    @Volatile private var fadeStep = 0f
+    @Volatile private var fadeDone: (() -> Unit)? = null
+    private var fade = 0f
+    val fadeLevel: Float get() = fade
+
+    fun fadeTo(target: Float, seconds: Float, onDone: (() -> Unit)? = null) {
+        val frames = max(1f, seconds * SAMPLE_RATE)
+        fadeDone = onDone
+        fadeStep = abs(target - fade) / frames
+        fadeTarget = target
+    }
+
+    fun setFadeImmediately(v: Float) {
+        fade = v; fadeTarget = v; fadeStep = 0f
+    }
+
+    // ---------- layers ----------
+    private inner class Layer(val def: LayerDef) {
+        val texture = if (def.kind == LayerKind.RECORDING) TextureLayer(rng) else null
+        val rain = if (def.kind == LayerKind.SYNTH_RAIN) RainSynth(rng) else null
+        val drips = if (def.kind == LayerKind.SYNTH_DRIPS) DripSynth(rng) else null
+        val brown = if (def.kind == LayerKind.SYNTH_BROWN) BrownSynth(rng) else null
+        val gain = Smoother(0.35f)
+        val drift = SlowDrift(rng, 12f, 45f)
+        val calib = dbToGain(def.calibrationDb) * when (def.kind) {
+            LayerKind.RECORDING -> 1f
+            LayerKind.SYNTH_RAIN -> 0.55f
+            LayerKind.SYNTH_DRIPS -> 0.5f
+            LayerKind.SYNTH_BROWN -> 0.5f
+        }
+        var requested = false
+        var silentFrames = 0
+        val isRain = def.category == LayerCategory.RAIN || def.kind == LayerKind.SYNTH_RAIN
+
+        fun render(l: FloatArray, r: FloatArray, n: Int, gains: FloatArray) {
+            when {
+                texture != null -> {
+                    if (texture.pcm == null) {
+                        if (!requested) {
+                            requested = true
+                            requestPcm(def.id) { texture.pcm = it }
+                        }
+                        return
+                    }
+                    texture.render(l, r, n, gains)
+                }
+                rain != null -> rain.render(l, r, n, gains)
+                drips != null -> drips.render(l, r, n, gains)
+                brown != null -> brown.render(l, r, n, gains)
+            }
+        }
+    }
+
+    private val layers = SoundCatalog.layers.map { Layer(it) }
+
+    // ---------- buses & processing ----------
+    private val maxBlock = 4096
+    private val outL = FloatArray(maxBlock)
+    private val outR = FloatArray(maxBlock)
+    private val inL = FloatArray(maxBlock)
+    private val inR = FloatArray(maxBlock)
+    private val gains = FloatArray(maxBlock)
+
+    private val indoorSmooth = Smoother(0.5f)
+    private val indoorLp = Array(4) { Biquad() }
+    private var lastCutoff = -1f
+    private val showerDrift = SlowDrift(rng, 25f, 90f)
+    private var swellDb = 0f
+    private var thunderLoaded = false
+    private var thunderOffFrames = 0
+
+    // look-ahead peak limiter
+    private val la = 96
+    private val delayL = FloatArray(la)
+    private val delayR = FloatArray(la)
+    private var dIdx = 0
+    private var limTarget = 1f
+    private var limGain = 1f
+    private val limRelease = (1.0 - exp(-1.0 / (0.35 * SAMPLE_RATE))).toFloat()
+    private val limAttack = (1.0 - exp(-1.0 / (0.0006 * SAMPLE_RATE))).toFloat()
+    private val masterSmooth = Smoother(0.2f, 1f)
+
+    init {
+        thunder.onStrike = { strength -> swellDb = max(swellDb, strength * 3f) }
+    }
+
+    /** Is anything audible configured? */
+    fun hasSound(): Boolean = volumes.values.any { it > 0.001f } || thunder.enabled
+
+    /** Renders [frames] stereo frames into [dst] (interleaved). */
+    fun render(dst: FloatArray, frames: Int) {
+        var done = 0
+        while (done < frames) {
+            val n = minOf(maxBlock, frames - done)
+            renderBlock(n)
+            for (i in 0 until n) {
+                dst[(done + i) * 2] = outL[i]
+                dst[(done + i) * 2 + 1] = outR[i]
+            }
+            done += n
+        }
+    }
+
+    private fun renderBlock(n: Int) {
+        java.util.Arrays.fill(outL, 0, n, 0f)
+        java.util.Arrays.fill(outR, 0, n, 0f)
+        java.util.Arrays.fill(inL, 0, n, 0f)
+        java.util.Arrays.fill(inR, 0, n, 0f)
+
+        val live = liveliness.coerceIn(0f, 1f)
+        val shower = showerDrift.nextBlock(n) * live * 2.5f
+        swellDb *= exp(-n / (14f * SAMPLE_RATE))
+
+        for (layer in layers) {
+            val vol = volumes[layer.def.id] ?: 0f
+            val drift = layer.drift.nextBlock(n) * live * 3f
+            var db = drift
+            if (layer.isRain) db += shower + swellDb
+            val target = sliderToGain(vol) * layer.calib * dbToGain(db)
+            layer.gain.target = target
+            if (target < 1e-6f && layer.gain.value < 1e-6f) {
+                // free the memory of sounds that have not been used for a while
+                layer.silentFrames += n
+                if (layer.silentFrames > UNLOAD_AFTER && layer.texture != null && layer.requested) {
+                    layer.texture.unload()
+                    layer.requested = false
+                    releasePcm(layer.def.id)
+                }
+                continue
+            }
+            layer.silentFrames = 0
+            for (i in 0 until n) gains[i] = layer.gain.next()
+            if (layer.def.inside) layer.render(inL, inR, n, gains) else layer.render(outL, outR, n, gains)
+        }
+
+        if (thunder.enabled) {
+            thunderOffFrames = 0
+            if (!thunderLoaded) {
+                thunderLoaded = true
+                (SoundCatalog.thunderNear + SoundCatalog.thunderRolls).forEach { requestPcm(it) {} }
+            }
+        } else if (thunderLoaded) {
+            thunderOffFrames += n
+            if (thunderOffFrames > UNLOAD_AFTER) {
+                thunderLoaded = false
+                (SoundCatalog.thunderNear + SoundCatalog.thunderRolls).forEach { releasePcm(it) }
+            }
+        }
+        thunder.render(outL, outR, n)
+
+        // perspective: "Drinnen" muffles everything that happens outside (24 dB/oct low-pass)
+        indoorSmooth.target = indoor.coerceIn(0f, 1f)
+        val ind = indoorSmooth.nextBlock(n)
+        if (ind > 0.01f) {
+            val cutoff = exp(ln(20000f) + (ln(1400f) - ln(20000f)) * ind)
+            if (abs(cutoff - lastCutoff) > 1f) {
+                indoorLp[0].lowpass(cutoff, 0.54f); indoorLp[1].lowpass(cutoff, 1.31f)
+                indoorLp[2].lowpass(cutoff, 0.54f); indoorLp[3].lowpass(cutoff, 1.31f)
+                lastCutoff = cutoff
+            }
+            val g = dbToGain(-2.5f * ind)
+            for (i in 0 until n) {
+                outL[i] = indoorLp[1].process(indoorLp[0].process(outL[i])) * g
+                outR[i] = indoorLp[3].process(indoorLp[2].process(outR[i])) * g
+            }
+        } else if (lastCutoff > 0f) {
+            for (b in indoorLp) b.reset()
+            lastCutoff = -1f
+        }
+
+        masterSmooth.target = master.coerceIn(0f, 1f) * duck
+        for (i in 0 until n) {
+            // fade envelope
+            if (fade != fadeTarget) {
+                fade = if (fade < fadeTarget) minOf(fadeTarget, fade + fadeStep) else maxOf(fadeTarget, fade - fadeStep)
+            }
+            val m = masterSmooth.next()
+            val g = fade * fade * m          // squared: sounds linear to the ear
+            var l = (outL[i] + inL[i]) * g
+            var r = (outR[i] + inR[i]) * g
+
+            // limiter with 2 ms look-ahead
+            val peak = max(abs(l), abs(r))
+            val need = if (peak > LIMIT) LIMIT / peak else 1f
+            limTarget = if (need < limTarget) need else limTarget + (1f - limTarget) * limRelease
+            limGain += (limTarget - limGain) * (if (limTarget < limGain) limAttack else 1f)
+            val dl = delayL[dIdx]
+            val dr = delayR[dIdx]
+            delayL[dIdx] = l
+            delayR[dIdx] = r
+            dIdx = (dIdx + 1) % la
+            l = (dl * limGain).coerceIn(-1f, 1f)
+            r = (dr * limGain).coerceIn(-1f, 1f)
+            outL[i] = l
+            outR[i] = r
+        }
+        if (fade == fadeTarget) {
+            fadeDone?.let { cb ->
+                fadeDone = null
+                cb()
+            }
+        }
+    }
+
+    companion object {
+        private const val LIMIT = 0.89f
+        private const val UNLOAD_AFTER = 60 * SAMPLE_RATE
+    }
+}

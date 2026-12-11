@@ -1,0 +1,150 @@
+package com.rainsoundsleep.app.ui
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import com.rainsoundsleep.app.data.Settings
+import kotlin.math.roundToInt
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun SettingsScreen(settings: Settings, vm: MainViewModel, onCredits: () -> Unit) {
+    var confirmReset by remember { mutableStateOf(false) }
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 32.dp)) {
+        item {
+            Text("Einstellungen", style = MaterialTheme.typography.displaySmall, modifier = Modifier.padding(top = 8.dp, bottom = 8.dp))
+        }
+        item {
+            SectionTitle("Schlaf-Timer")
+            Card {
+                Text("Standard-Timer beim Start", style = MaterialTheme.typography.bodyLarge)
+                Spacer(Modifier.height(8.dp))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    listOf(0, 15, 30, 45, 60, 90, 120).forEach { m ->
+                        FilterChip(
+                            selected = settings.defaultTimerMin == m, colors = chipColors(),
+                            onClick = { vm.updateSettings { it.copy(defaultTimerMin = m) } },
+                            label = { Text(if (m == 0) "Aus" else "$m min") },
+                        )
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
+                SecondsSlider(
+                    "Ausblenden am Ende", settings.fadeOutSec, 10f..600f,
+                    { s -> if (s < 60) "$s s" else "${s / 60} min${if (s % 60 != 0) " ${s % 60} s" else ""}" },
+                ) { v -> vm.updateSettings { it.copy(fadeOutSec = v) } }
+                SwitchRow("App am Ende schließen", "Nach dem Ausblenden wird die Wiedergabe beendet und die App geschlossen.", settings.closeAppOnTimerEnd) { v ->
+                    vm.updateSettings { it.copy(closeAppOnTimerEnd = v) }
+                }
+            }
+        }
+        item {
+            SectionTitle("Wiedergabe")
+            Card {
+                SecondsSlider("Einblenden beim Start", settings.fadeInSec, 1f..60f, { "$it s" }) { v -> vm.updateSettings { it.copy(fadeInSec = v) } }
+                SwitchRow("Pause bei Kopfhörer-Trennung", "Stoppt, wenn Kopfhörer oder Bluetooth getrennt werden – damit es nicht plötzlich laut aus dem Lautsprecher regnet.", settings.pauseOnNoisy) { v ->
+                    vm.updateSettings { it.copy(pauseOnNoisy = v) }
+                }
+                SwitchRow("Mit anderen Apps mischen", "Regen läuft weiter, wenn z. B. ein Hörbuch oder Podcast startet.", settings.mixWithOthers) { v ->
+                    vm.updateSettings { it.copy(mixWithOthers = v) }
+                }
+            }
+        }
+        item {
+            SectionTitle("Schlafmodus")
+            Card {
+                SwitchRow("Uhr anzeigen", "Sehr gedimmte Uhrzeit und Timer, die langsam wandern (schont OLED-Displays).", settings.sleepClock) { v ->
+                    vm.updateSettings { it.copy(sleepClock = v) }
+                }
+                SwitchRow("Helligkeit auf Minimum", "Der Bildschirm wird im Schlafmodus so dunkel wie möglich.", settings.sleepDim) { v ->
+                    vm.updateSettings { it.copy(sleepDim = v) }
+                }
+            }
+        }
+        item {
+            SectionTitle("Daten")
+            Card {
+                TextButton(onClick = { confirmReset = true }) { Text("Statistik zurücksetzen") }
+                TextButton(onClick = onCredits) { Text("Über die App & Klangquellen") }
+            }
+        }
+    }
+    if (confirmReset) {
+        AlertDialog(
+            onDismissRequest = { confirmReset = false }, containerColor = Rain.CardHigh,
+            title = { Text("Statistik zurücksetzen?") },
+            text = { Text("Alle gespeicherten Hörzeiten werden gelöscht.") },
+            confirmButton = { TextButton(onClick = { vm.clearStats(); confirmReset = false }) { Text("Zurücksetzen") } },
+            dismissButton = { TextButton(onClick = { confirmReset = false }) { Text("Abbrechen") } },
+        )
+    }
+}
+
+@Composable
+private fun Card(content: @Composable () -> Unit) {
+    Surface(shape = CardShape, color = Rain.Card, border = BorderStroke(1.dp, Rain.Line)) {
+        Column(Modifier.fillMaxWidth().padding(16.dp)) { content() }
+    }
+}
+
+@Composable
+private fun SwitchRow(title: String, subtitle: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f).padding(end = 12.dp)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge)
+            Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = Rain.TextDim)
+        }
+        Switch(checked = checked, onCheckedChange = onChange)
+    }
+}
+
+@Composable
+private fun SecondsSlider(
+    title: String,
+    value: Int,
+    range: ClosedFloatingPointRange<Float>,
+    format: (Int) -> String,
+    onChange: (Int) -> Unit,
+) {
+    // local state while dragging, saved when released
+    var local by remember(value) { mutableFloatStateOf(value.toFloat()) }
+    Column {
+        Row {
+            Text(title, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+            Text(format(local.roundToInt()), style = MaterialTheme.typography.bodyMedium, color = Rain.TextDim)
+        }
+        Slider(
+            value = local, onValueChange = { local = it }, valueRange = range,
+            onValueChangeFinished = { onChange(local.roundToInt()) },
+            colors = SliderDefaults.colors(inactiveTrackColor = Rain.Line),
+        )
+    }
+}
