@@ -40,6 +40,21 @@ Updates lassen sich direkt über die vorhandene Version installieren (fester Sig
 - Läuft im Hintergrund (Foreground-Service), Sperrbildschirm-Steuerung, Audio-Fokus (Anrufe),
   Pause beim Trennen von Kopfhörern, Limiter gegen Übersteuerung.
 
+## Wecker
+
+- Beliebig viele Wecker mit Wochentagen (Werktags / Wochenende / Täglich / Einmalig), Name und „Nächsten überspringen“
+- Sanfte Weckklänge: Klangschalen & Vögel, Morgenvögel, Klangschalen, Bach, Meer, leiser Regen, Gewitter oder der System-Weckton – mit Probehören
+- Sanft lauter werden (sofort bis 15 min, von −35 dB an), eigene Lautstärke, Vibration aus/sanft/stark
+- Sonnenaufgang auf dem Bildschirm mit steigender Helligkeit
+- Schlummern (5–20 min, 0×–unbegrenzt), Lautstärketasten schlummern
+- Aufgaben zum Ausschalten: Rechnen (leicht/schwer) oder 3 s gedrückt halten
+- Wach-Check: 3 min nach dem Ausschalten „Bist du wach?“ – sonst klingelt es erneut
+- Automatisch aus nach 5–30 min mit Hinweis „Wecker verpasst“
+- Schlafrechner (90-min-Zyklen) – mit einem Tipp einen Wecker stellen
+- Schlafenszeit-Erinnerung mit Schlafziel, direkt mit „Regen starten“
+- Morgenbildschirm mit Datum, Tipp und Schlafbewertung
+- Läuft über `setAlarmClock` (exakt, auch im Doze), übersteht Neustart und Zeitumstellung; Hinweise zu Akku-Optimierung, Vollbild-Erlaubnis und Xiaomi-Autostart
+
 ## Entwicklung
 - `tools/build_sounds.py <rohdaten> app/src/main/assets/sounds` erzeugt die Klangdateien neu.
 - Quellen und Lizenzen: [SOUNDS.md](SOUNDS.md)

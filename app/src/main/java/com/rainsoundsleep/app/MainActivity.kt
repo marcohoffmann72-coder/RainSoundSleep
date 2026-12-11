@@ -9,7 +9,11 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import com.rainsoundsleep.app.alarm.AlarmActivity
+import com.rainsoundsleep.app.alarm.AlarmService
 import com.rainsoundsleep.app.data.Presets
 import com.rainsoundsleep.app.playback.BreathPattern
 import com.rainsoundsleep.app.ui.MainScreen
@@ -40,11 +44,30 @@ class MainActivity : ComponentActivity() {
             RainTheme { MainScreen(vm) }
         }
         if (savedInstanceState == null) handleShortcut(intent)
+        handleTab(intent)
+
+        // an alarm that starts ringing while the app is open shows its screen at once
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                AlarmService.ringing.collect { r ->
+                    if (r != null && !r.dismissed && r.snoozedUntil == null) {
+                        startActivity(Intent(this@MainActivity, AlarmActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    }
+                }
+            }
+        }
+    }
+
+    private fun handleTab(intent: Intent?) {
+        val tab = intent?.getStringExtra("tab") ?: return
+        intent.removeExtra("tab")
+        vm.requestedTab.value = tab
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         handleShortcut(intent)
+        handleTab(intent)
     }
 
     /** Launcher shortcuts (long press on the app icon). */

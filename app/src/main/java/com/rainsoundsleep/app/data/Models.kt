@@ -96,12 +96,16 @@ data class Settings(
     val masterVolume: Float = 1f,
     val showLightning: Boolean = true,
     val breathHaptics: Boolean = true,
+    /** Reminder in the evening, based on the next alarm and the sleep goal. */
+    val bedtimeReminder: Boolean = false,
+    val sleepGoalMin: Int = 480,
 ) {
     fun toJson(): String = JSONObject().apply {
         put("fadeInSec", fadeInSec); put("fadeOutSec", fadeOutSec); put("defaultTimerMin", defaultTimerMin)
         put("closeAppOnTimerEnd", closeAppOnTimerEnd); put("pauseOnNoisy", pauseOnNoisy)
         put("mixWithOthers", mixWithOthers); put("sleepClock", sleepClock); put("sleepDim", sleepDim)
         put("masterVolume", masterVolume.toDouble()); put("showLightning", showLightning); put("breathHaptics", breathHaptics)
+        put("bedtimeReminder", bedtimeReminder); put("sleepGoalMin", sleepGoalMin)
     }.toString()
 
     companion object {
@@ -122,6 +126,8 @@ data class Settings(
                     masterVolume = o.optDouble("masterVolume", 1.0).toFloat(),
                     showLightning = o.optBoolean("showLightning", true),
                     breathHaptics = o.optBoolean("breathHaptics", true),
+                    bedtimeReminder = o.optBoolean("bedtimeReminder", false),
+                    sleepGoalMin = o.optInt("sleepGoalMin", 480),
                 )
             } catch (_: Exception) {
                 Settings()

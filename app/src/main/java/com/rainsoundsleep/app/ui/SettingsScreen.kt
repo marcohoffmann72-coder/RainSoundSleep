@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
@@ -37,11 +38,14 @@ import kotlin.math.roundToInt
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun SettingsScreen(settings: Settings, vm: MainViewModel, onCredits: () -> Unit) {
+fun SettingsScreen(settings: Settings, vm: MainViewModel, onCredits: () -> Unit, onFavorites: () -> Unit) {
     var confirmReset by remember { mutableStateOf(false) }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 32.dp)) {
         item {
             Text("Mehr", style = MaterialTheme.typography.displaySmall, modifier = Modifier.padding(top = 8.dp, bottom = 8.dp))
+            FilledTonalButton(onClick = onFavorites, modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp)) {
+                Text("Favoriten verwalten")
+            }
         }
         item {
             SectionTitle("Schlaf-Timer")

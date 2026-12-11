@@ -7,8 +7,11 @@ import android.media.AudioTrack
 import android.os.Process
 import android.util.Log
 
-/** Runs the [Mixer] on a high priority audio thread and streams it to an [AudioTrack] (48 kHz float stereo). */
-class AudioEngine(context: Context) {
+/**
+ * Runs the [Mixer] on a high priority audio thread and streams it to an [AudioTrack] (48 kHz float stereo).
+ * [alarm]: plays on the alarm stream (own volume, allowed in "Do not disturb" when alarms are allowed).
+ */
+class AudioEngine(context: Context, private val alarm: Boolean = false) {
     val store = PcmStore(context.applicationContext)
     val mixer = Mixer(
         requestPcm = { id, cb -> store.request(id, cb) },
@@ -46,8 +49,8 @@ class AudioEngine(context: Context) {
         val t = AudioTrack.Builder()
             .setAudioAttributes(
                 AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_MEDIA)
-                    .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                    .setUsage(if (alarm) AudioAttributes.USAGE_ALARM else AudioAttributes.USAGE_MEDIA)
+                    .setContentType(if (alarm) AudioAttributes.CONTENT_TYPE_SONIFICATION else AudioAttributes.CONTENT_TYPE_MUSIC)
                     .build()
             )
             .setAudioFormat(format)

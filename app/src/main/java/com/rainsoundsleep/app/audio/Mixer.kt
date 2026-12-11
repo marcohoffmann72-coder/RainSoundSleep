@@ -106,6 +106,7 @@ class Mixer(
         val drips = if (def.kind == LayerKind.SYNTH_DRIPS) DripSynth(rng) else null
         val brown = if (def.kind == LayerKind.SYNTH_BROWN) BrownSynth(rng) else null
         val pink = if (def.kind == LayerKind.SYNTH_PINK) PinkSynth(rng) else null
+        val bowl = if (def.kind == LayerKind.SYNTH_BOWL) BowlSynth(rng) else null
         val gain = Smoother(0.6f)
         val drift = SlowDrift(rng, 12f, 45f)
         val calib = dbToGain(def.calibrationDb) * when (def.kind) {
@@ -114,6 +115,7 @@ class Mixer(
             LayerKind.SYNTH_DRIPS -> 0.5f
             LayerKind.SYNTH_BROWN -> 0.5f
             LayerKind.SYNTH_PINK -> 0.45f
+            LayerKind.SYNTH_BOWL -> 0.15f
         }
         var requested = false
         var silentFrames = 0
@@ -135,6 +137,7 @@ class Mixer(
                 drips != null -> drips.render(l, r, n, gains)
                 brown != null -> brown.render(l, r, n, gains)
                 pink != null -> pink.render(l, r, n, gains)
+                bowl != null -> bowl.render(l, r, n, gains)
             }
         }
     }

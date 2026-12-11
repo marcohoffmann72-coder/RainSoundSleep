@@ -28,16 +28,13 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Dashboard
-import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.Alarm
 import androidx.compose.material.icons.rounded.SelfImprovement
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -54,12 +51,30 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
+import com.rainsoundsleep.app.alarm.AlarmScheduler
 
 private enum class Tab(val label: String, val icon: ImageVector) {
     HOME("Start", Icons.Rounded.Dashboard),
-    CALM("Ruhe", Icons.Rounded.SelfImprovement),
     MIXER("Mixer", Icons.Rounded.Tune),
-    FAVORITES("Favoriten", Icons.Rounded.Favorite),
+    ALARM("Wecker", Icons.Rounded.Alarm),
+    CALM("Ruhe", Icons.Rounded.SelfImprovement),
     SETTINGS("Mehr", Icons.Rounded.Settings),
 }
 
@@ -72,11 +87,23 @@ fun MainScreen(vm: MainViewModel) {
     val pendingRating by vm.pendingRating.collectAsState()
     val ratings by vm.ratings.collectAsState()
     val worries by vm.worries.collectAsState()
+    val alarms by vm.alarms.collectAsState()
+    val snooze by vm.snooze.collectAsState()
+    val requested by vm.requestedTab.collectAsState()
 
     var tab by rememberSaveable { mutableStateOf(Tab.HOME) }
     var sleepMode by rememberSaveable { mutableStateOf(false) }
     var credits by rememberSaveable { mutableStateOf(false) }
     var timerSheet by rememberSaveable { mutableStateOf(false) }
+    var favoritesOpen by rememberSaveable { mutableStateOf(false) }
+
+    // opened from the alarm notification / the system clock's "next alarm" entry
+    LaunchedEffect(requested) {
+        if (requested == "alarm") {
+            tab = Tab.ALARM; favoritesOpen = false; sleepMode = false
+            vm.requestedTab.value = null
+        }
+    }
 
     // Android 13+: ask once for the notification (needed for the controls while the screen is off)
     val context = LocalContext.current
@@ -100,6 +127,18 @@ fun MainScreen(vm: MainViewModel) {
         CreditsScreen(onBack = { credits = false })
         return
     }
+    if (favoritesOpen) {
+        BackHandler { favoritesOpen = false }
+        Box(Modifier.fillMaxSize().background(Rain.background).statusBarsPadding()) {
+            Column {
+                IconButton(onClick = { favoritesOpen = false }, modifier = Modifier.padding(start = 8.dp, top = 4.dp)) {
+                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Zurück")
+                }
+                FavoritesScreen(player, favorites, vm, onOpenMixer = { favoritesOpen = false; tab = Tab.MIXER })
+            }
+        }
+        return
+    }
     BackHandler(enabled = tab != Tab.HOME) { tab = Tab.HOME }
 
     Scaffold(
@@ -107,25 +146,11 @@ fun MainScreen(vm: MainViewModel) {
         contentColor = Rain.Text,
         modifier = Modifier.fillMaxSize().background(Rain.background),
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
-        bottomBar = {
-            NavigationBar(containerColor = Rain.Deep.copy(alpha = 0.97f), tonalElevation = 0.dp) {
-                Tab.entries.forEach { t ->
-                    NavigationBarItem(
-                        selected = tab == t, onClick = { tab = t },
-                        icon = { Icon(t.icon, null) }, label = { Text(t.label, maxLines = 1) },
-                        colors = NavigationBarItemDefaults.colors(
-                            indicatorColor = MaterialTheme.colorScheme.primaryContainer,
-                            selectedIconColor = Rain.DropSoft, selectedTextColor = Rain.Text,
-                            unselectedIconColor = Rain.TextDim, unselectedTextColor = Rain.TextDim,
-                        ),
-                    )
-                }
-            }
-        },
+        bottomBar = { GlassBar(tab, onSelect = { tab = it }, alarmBadge = alarms.any { it.enabled }) },
     ) { padding ->
         Box(Modifier.padding(padding).fillMaxSize()) {
             AnimatedContent(tab, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "tab") { t ->
-                val inset = if (t == Tab.HOME || t == Tab.CALM) Modifier else Modifier.statusBarsPadding()
+                val inset = if (t == Tab.HOME || t == Tab.CALM || t == Tab.ALARM) Modifier else Modifier.statusBarsPadding()
                 Box(inset.fillMaxSize()) {
                 when (t) {
                     Tab.HOME -> DashboardScreen(
@@ -137,11 +162,14 @@ fun MainScreen(vm: MainViewModel) {
                         },
                         onOpenMixer = { tab = Tab.MIXER },
                         onOpenCalm = { tab = Tab.CALM },
+                        nextAlarm = AlarmScheduler.nextAlarm(alarms, System.currentTimeMillis())?.second,
+                        onOpenAlarm = { tab = Tab.ALARM },
+                        onOpenFavorites = { favoritesOpen = true },
                     )
                     Tab.CALM -> CalmScreen(player, worries, vm)
                     Tab.MIXER -> MixerScreen(player, settings.masterVolume, vm)
-                    Tab.FAVORITES -> FavoritesScreen(player, favorites, vm, onOpenMixer = { tab = Tab.MIXER })
-                    Tab.SETTINGS -> SettingsScreen(settings, vm, onCredits = { credits = true })
+                    Tab.ALARM -> AlarmScreen(alarms, snooze, settings, vm)
+                    Tab.SETTINGS -> SettingsScreen(settings, vm, onCredits = { credits = true }, onFavorites = { favoritesOpen = true })
                 }
                 }
             }
@@ -166,6 +194,58 @@ fun MainScreen(vm: MainViewModel) {
     }
 }
 
+/** Floating glass pill bar: five destinations, the active one sits in a soft pill. */
+@Composable
+private fun GlassBar(current: Tab, onSelect: (Tab) -> Unit, alarmBadge: Boolean) {
+    Box(
+        Modifier.fillMaxWidth()
+            .background(Brush.verticalGradient(listOf(Color.Transparent, Rain.Night.copy(alpha = 0.85f))))
+            .navigationBarsPadding()
+            .padding(start = 12.dp, end = 12.dp, top = 6.dp, bottom = 8.dp)
+    ) {
+        Row(
+            Modifier.fillMaxWidth().shadow(18.dp, RoundedCornerShape(26.dp))
+                .clip(RoundedCornerShape(26.dp))
+                .background(Color(0xE6101A2E))
+                .border(1.dp, Rain.GlassLine, RoundedCornerShape(26.dp))
+                .padding(horizontal = 6.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Tab.entries.forEach { t ->
+                val sel = t == current
+                val pill by animateColorAsState(if (sel) Rain.Drop.copy(alpha = 0.22f) else Color.Transparent, label = "pill")
+                val tint by animateColorAsState(if (sel) Rain.DropSoft else Rain.TextDim, label = "tint")
+                Column(
+                    Modifier.weight(1f).clip(RoundedCornerShape(20.dp))
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() }, indication = null,
+                        ) { onSelect(t) }
+                        .padding(vertical = 4.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Box(
+                        Modifier.clip(RoundedCornerShape(16.dp)).background(pill).padding(horizontal = 16.dp, vertical = 5.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(t.icon, t.label, tint = tint, modifier = Modifier.size(24.dp))
+                        if (t == Tab.ALARM && alarmBadge) {
+                            Box(
+                                Modifier.align(Alignment.TopEnd).offset(x = 6.dp, y = (-2).dp)
+                                    .size(7.dp).clip(CircleShape).background(Rain.Bolt)
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        t.label, fontSize = 11.sp, maxLines = 1, color = tint,
+                        fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Normal,
+                    )
+                }
+            }
+        }
+    }
+}
+
 private data class Credit(val sound: String, val source: String, val author: String, val license: String)
 
 private val credits = listOf(
@@ -184,6 +264,7 @@ private val credits = listOf(
         "Sanfter Regen, Starkregen, Zelt, Regenschirm, Wald, Kaminfeuer, Nahe Donner 1–3",
         "Klangsammlung des Open-Source-Projekts Moodist (github.com/remvze/moodist)", "Pixabay / Freesound", "Pixabay-Lizenz bzw. CC0",
     ),
+    Credit("Klangschalen (Wecker & Mixer)", "In Echtzeit synthetisiert: verstimmte Teiltonpaare mit natürlichem Ausklingen", "RainSoundSleep", "—"),
     Credit("Endlos-Regen, Regenrinne, Tiefes & Rosa Rauschen, fernes Grollen", "In Echtzeit synthetisiert", "RainSoundSleep", "—"),
 )
 

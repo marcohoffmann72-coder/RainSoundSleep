@@ -24,6 +24,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Alarm
 import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Favorite
@@ -87,15 +88,24 @@ fun DashboardScreen(
     onSleepMode: () -> Unit,
     onOpenMixer: () -> Unit,
     onOpenCalm: () -> Unit,
+    nextAlarm: Long?,
+    onOpenAlarm: () -> Unit,
+    onOpenFavorites: () -> Unit,
 ) {
     val pad = Modifier.padding(horizontal = 20.dp)
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
         item { Hero(player, favorites, settings, vm, onOpenTimer, onSleepMode, onOpenMixer) }
         item { QuickTimers(player, vm, pad) }
+        item { AlarmTeaser(nextAlarm, pad, onOpenAlarm) }
         if (pendingRating != null) item { MorningCard(pendingRating, vm, pad) }
         item { CalmTeaser(pad, onOpenCalm) }
         if (favorites.isNotEmpty()) {
-            item { SectionTitle("Deine Favoriten", pad) }
+            item {
+                Row(pad.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    SectionTitle("Deine Favoriten", Modifier.weight(1f))
+                    TextButton(onClick = onOpenFavorites) { Text("Alle") }
+                }
+            }
             item {
                 LazyRow(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -126,6 +136,29 @@ fun DashboardScreen(
         item { SectionTitle("Deine Nächte", pad) }
         item { StatsCard(stats, ratings, pad) }
         item { TipCard(pad) }
+    }
+}
+
+@Composable
+private fun AlarmTeaser(nextAlarm: Long?, modifier: Modifier, onOpen: () -> Unit) {
+    Surface(
+        onClick = onOpen, shape = CardShape, color = Rain.Card, border = BorderStroke(1.dp, Rain.Line),
+        modifier = modifier.padding(top = 12.dp),
+    ) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Rounded.Alarm, null, tint = if (nextAlarm != null) Rain.Bolt else Rain.TextDim)
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                if (nextAlarm != null) {
+                    Text("Wecker ${clockOf(nextAlarm)} Uhr", style = MaterialTheme.typography.titleMedium)
+                    Text(untilText(nextAlarm), style = MaterialTheme.typography.bodyMedium, color = Rain.TextDim)
+                } else {
+                    Text("Kein Wecker gestellt", style = MaterialTheme.typography.titleMedium)
+                    Text("Sanft wecken mit Klangschalen, Vögeln und Sonnenaufgang", style = MaterialTheme.typography.bodyMedium, color = Rain.TextDim)
+                }
+            }
+            Text(if (nextAlarm != null) "Ändern" else "Stellen", color = Rain.DropSoft, style = MaterialTheme.typography.labelLarge)
+        }
     }
 }
 

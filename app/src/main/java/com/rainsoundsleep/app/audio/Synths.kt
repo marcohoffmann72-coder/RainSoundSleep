@@ -1,6 +1,7 @@
 package com.rainsoundsleep.app.audio
 
 import kotlin.math.PI
+import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.sin
 
@@ -227,6 +228,95 @@ class PinkSynth(private val rng: Rng) {
             val g = gains[i]
             outL[i] += hpL.process(lpL.process(l.next())) * g
             outR[i] += hpR.process(lpR.process(r.next())) * g
+        }
+    }
+}
+
+/**
+ * Singing bowls, struck softly every 6–11 s: each strike is a set of inharmonic partials (like a real
+ * bowl, ratios ≈ 1 : 2.7 : 5.2 : 8.4) with long decays, each partial split into two slightly detuned
+ * oscillators for the typical slow beating. Oscillators are rotating phasors (no sin() per sample).
+ */
+class BowlSynth(private val rng: Rng) {
+    private class Partial(freq: Float, val amp: Float, decaySec: Float, val pan: Float) {
+        private val w = 2.0 * Math.PI * freq / SAMPLE_RATE
+        private val cw = cos(w).toFloat()
+        private val sw = sin(w).toFloat()
+        private var c = 1f
+        private var s = 0f
+        private val decay = exp(-1.0 / (decaySec * SAMPLE_RATE)).toFloat()
+        var env = 0f
+
+        fun next(): Float {
+            val nc = c * cw - s * sw
+            s = c * sw + s * cw
+            c = nc
+            val v = s * env
+            env *= decay
+            return v
+        }
+
+        fun renorm() {
+            val m = 1f / kotlin.math.sqrt(c * c + s * s)
+            c *= m; s *= m
+        }
+    }
+
+    private class Strike(val partials: List<Partial>, var attack: Int)
+
+    // three bowls of a soft pentatonic triad (F3, A3, C4)
+    private val bowls = floatArrayOf(174.6f, 220f, 261.6f)
+    private val ratios = floatArrayOf(1f, 2.71f, 5.18f, 8.42f)
+    private val amps = floatArrayOf(1f, 0.45f, 0.2f, 0.08f)
+    private val decays = floatArrayOf(11f, 6f, 3f, 1.4f)
+    private val strikes = ArrayList<Strike>()
+    private var untilNext = SAMPLE_RATE / 3
+    private var renormCount = 0
+
+    private fun strike() {
+        val f0 = bowls[(rng.next() * bowls.size).toInt().coerceAtMost(bowls.size - 1)]
+        val vel = rng.range(0.6f, 1f)
+        val ps = ArrayList<Partial>()
+        for (k in ratios.indices) {
+            val f = f0 * ratios[k]
+            val beat = rng.range(0.4f, 1.2f) // Hz
+            ps.add(Partial(f - beat / 2, amps[k] * vel * 0.5f, decays[k], -0.35f))
+            ps.add(Partial(f + beat / 2, amps[k] * vel * 0.5f, decays[k] * 0.95f, 0.35f))
+        }
+        strikes.add(Strike(ps, (0.012f * SAMPLE_RATE).toInt()))
+        if (strikes.size > 4) strikes.removeAt(0)
+    }
+
+    fun render(outL: FloatArray, outR: FloatArray, n: Int, gains: FloatArray) {
+        for (i in 0 until n) {
+            if (--untilNext <= 0) {
+                strike()
+                untilNext = (rng.range(6f, 11f) * SAMPLE_RATE).toInt()
+            }
+            var l = 0f
+            var r = 0f
+            for (st in strikes) {
+                if (st.attack > 0) {
+                    // soft mallet: the partials swell in over ~12 ms instead of a hard click
+                    val a = 1f - st.attack / (0.012f * SAMPLE_RATE)
+                    for (p in st.partials) p.env = p.amp * a * a
+                    st.attack--
+                }
+                for (p in st.partials) {
+                    val v = p.next()
+                    l += v * (1f - p.pan)
+                    r += v * (1f + p.pan)
+                }
+            }
+            val g = gains[i]
+            outL[i] += l * g
+            outR[i] += r * g
+        }
+        renormCount += n
+        if (renormCount > SAMPLE_RATE) {
+            renormCount = 0
+            for (st in strikes) for (p in st.partials) p.renorm()
+            strikes.removeAll { s -> s.attack == 0 && s.partials.all { it.env < 1e-4f } }
         }
     }
 }

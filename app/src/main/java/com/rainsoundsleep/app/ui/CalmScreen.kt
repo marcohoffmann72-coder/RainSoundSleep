@@ -137,7 +137,7 @@ private val programs = listOf(
     ),
 )
 
-private data class Fact(val title: String, val text: String, val source: String)
+data class Fact(val title: String, val text: String, val source: String)
 
 private val facts = listOf(
     Fact(
@@ -390,7 +390,7 @@ private fun WorryCard(worries: List<Worry>, vm: MainViewModel, modifier: Modifie
 }
 
 @Composable
-private fun FactCard(f: Fact, modifier: Modifier) {
+fun FactCard(f: Fact, modifier: Modifier) {
     var open by remember { mutableStateOf(false) }
     Surface(
         onClick = { open = !open }, shape = RoundedCornerShape(18.dp), color = Rain.Card.copy(alpha = 0.7f),

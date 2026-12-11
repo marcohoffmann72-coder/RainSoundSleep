@@ -6,6 +6,10 @@ import androidx.lifecycle.viewModelScope
 import com.rainsoundsleep.app.RainApp
 import com.rainsoundsleep.app.data.Mix
 import com.rainsoundsleep.app.data.Settings
+import com.rainsoundsleep.app.data.Alarm
+import com.rainsoundsleep.app.data.Snooze
+import com.rainsoundsleep.app.alarm.AlarmScheduler
+import com.rainsoundsleep.app.alarm.AlarmService
 import com.rainsoundsleep.app.data.SleepJournal
 import com.rainsoundsleep.app.data.SleepRating
 import com.rainsoundsleep.app.data.Worry
@@ -35,6 +39,55 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val pendingRating: StateFlow<String?> = combine(repo.sessions, repo.ratings) { s, r -> SleepJournal.pendingRating(s, r) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
     val lightning = controller.lightning
+
+    // ------------------------------------------------------------------ alarm clock
+    val alarms: StateFlow<List<Alarm>> = repo.alarms.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    val snooze: StateFlow<Snooze?> = repo.snooze.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    /** A tab requested from outside (status bar alarm icon, notification). */
+    val requestedTab = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
+
+
+    fun newAlarm(): Alarm = Alarm(id = (alarms.value.maxOfOrNull { it.id } ?: 0) + 1)
+
+    fun saveAlarm(a: Alarm) = viewModelScope.launch {
+        repo.updateAlarms { l -> if (l.any { it.id == a.id }) l.map { if (it.id == a.id) a else it } else l + a }
+        AlarmScheduler.reschedule(getApplication<Application>())
+    }
+
+    fun deleteAlarm(a: Alarm) = viewModelScope.launch {
+        repo.updateAlarms { l -> l.filterNot { it.id == a.id } }
+        if (snooze.value?.alarmId == a.id) repo.setSnooze(null)
+        AlarmScheduler.reschedule(getApplication<Application>())
+    }
+
+    fun setAlarmEnabled(a: Alarm, on: Boolean) = saveAlarm(a.copy(enabled = on, skipUntil = 0))
+
+    /** Skip the next ringing of a repeating alarm (e.g. a day off). */
+    fun skipNext(a: Alarm) {
+        val next = a.copy(skipUntil = 0).nextTrigger(System.currentTimeMillis()) ?: return
+        saveAlarm(a.copy(skipUntil = next + 60_000L))
+    }
+
+    fun unskip(a: Alarm) = saveAlarm(a.copy(skipUntil = 0))
+
+    fun testAlarm(a: Alarm) = AlarmService.ring(getApplication<Application>(), a, snoozes = 0, test = true)
+
+    fun cancelSnooze() = viewModelScope.launch {
+        repo.setSnooze(null)
+        AlarmScheduler.reschedule(getApplication<Application>())
+    }
+
+    /** One-time alarm, e.g. from the sleep calculator. */
+    fun quickAlarm(at: Long) {
+        val t = java.time.Instant.ofEpochMilli(at).atZone(java.time.ZoneId.systemDefault())
+        saveAlarm(newAlarm().copy(hour = t.hour, minute = t.minute, days = 0, label = "Ausgeschlafen"))
+    }
+
+    fun updateSettingsAndReplan(transform: (Settings) -> Settings) = viewModelScope.launch {
+        repo.updateSettings(transform)
+        AlarmScheduler.reschedule(getApplication<Application>())
+    }
 
     fun play(mix: Mix) = controller.play(mix)
     fun setTimerUntil(h: Int, m: Int) = controller.setTimerUntil(h, m)
