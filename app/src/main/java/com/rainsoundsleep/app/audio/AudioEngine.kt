@@ -22,6 +22,18 @@ class AudioEngine(context: Context) {
 
     val isRunning: Boolean get() = running
 
+    /** Where the sound currently goes, for the diagnosis in the settings. */
+    fun outputName(): String {
+        val type = try { track?.routedDevice?.type } catch (_: Exception) { null } ?: return "unbekannt"
+        return when (type) {
+            android.media.AudioDeviceInfo.TYPE_BUILTIN_SPEAKER -> "Lautsprecher"
+            android.media.AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, android.media.AudioDeviceInfo.TYPE_BLUETOOTH_SCO -> "Bluetooth"
+            android.media.AudioDeviceInfo.TYPE_WIRED_HEADPHONES, android.media.AudioDeviceInfo.TYPE_WIRED_HEADSET -> "Kopfhörer (Kabel)"
+            android.media.AudioDeviceInfo.TYPE_USB_HEADSET, android.media.AudioDeviceInfo.TYPE_USB_DEVICE -> "USB"
+            else -> "Gerät $type"
+        }
+    }
+
     @Synchronized
     fun start() {
         if (running) return

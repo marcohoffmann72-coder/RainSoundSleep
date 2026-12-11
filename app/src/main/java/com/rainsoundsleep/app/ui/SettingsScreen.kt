@@ -23,6 +23,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -40,7 +41,7 @@ fun SettingsScreen(settings: Settings, vm: MainViewModel, onCredits: () -> Unit)
     var confirmReset by remember { mutableStateOf(false) }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 32.dp)) {
         item {
-            Text("Einstellungen", style = MaterialTheme.typography.displaySmall, modifier = Modifier.padding(top = 8.dp, bottom = 8.dp))
+            Text("Mehr", style = MaterialTheme.typography.displaySmall, modifier = Modifier.padding(top = 8.dp, bottom = 8.dp))
         }
         item {
             SectionTitle("Schlaf-Timer")
@@ -90,6 +91,35 @@ fun SettingsScreen(settings: Settings, vm: MainViewModel, onCredits: () -> Unit)
                 SwitchRow("Blitze anzeigen", "Bei Gewitter leuchtet das Bild auf der Startseite kurz vor dem Donner auf (nie im Schlafmodus).", settings.showLightning) { v ->
                     vm.updateSettings { it.copy(showLightning = v) }
                 }
+            }
+        }
+        item {
+            SectionTitle("Ruhe")
+            Card {
+                SwitchRow("Atem-Vibration", "Beim Atem-Regen kündigt ein sanftes Vibrieren Ein- und Ausatmen an – so geht es auch mit geschlossenen Augen.", settings.breathHaptics) { v ->
+                    vm.updateSettings { it.copy(breathHaptics = v) }
+                }
+            }
+        }
+        item {
+            SectionTitle("Diagnose")
+            Card {
+                val info by vm.startInfo.collectAsState()
+                Text("Startzeit", style = MaterialTheme.typography.bodyLarge)
+                Text(
+                    info?.let {
+                        "Letzter Start: ${it.ms} ms bis zum ersten Ton" + (if (it.warm) " (Ausgabe war noch offen)" else "") +
+                            " · Ausgabe: ${it.output}"
+                    } ?: "Noch keine Messung – starte einmal die Wiedergabe.",
+                    style = MaterialTheme.typography.bodyMedium, color = Rain.TextDim,
+                )
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    "Gemessen wird, wann die App den ersten Ton erzeugt. Bei Bluetooth-Kopfhörern und -Lautsprechern " +
+                        "kommt die Verbindungszeit des Geräts hinzu (oft 0,5–2 s). Deshalb bleibt die Ausgabe nach einer Pause " +
+                        "noch 45 Sekunden offen – dann geht es sofort weiter.",
+                    style = MaterialTheme.typography.bodyMedium, color = Rain.TextDim,
+                )
             }
         }
         item {

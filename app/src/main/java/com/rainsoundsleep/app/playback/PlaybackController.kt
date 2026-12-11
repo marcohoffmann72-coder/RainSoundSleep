@@ -14,6 +14,7 @@ import com.rainsoundsleep.app.audio.AudioEngine
 import com.rainsoundsleep.app.audio.LayerKind
 import com.rainsoundsleep.app.audio.SoundCatalog
 import com.rainsoundsleep.app.data.Mix
+import com.rainsoundsleep.app.widget.RainWidget
 import com.rainsoundsleep.app.data.Presets
 import com.rainsoundsleep.app.data.Repository
 import com.rainsoundsleep.app.data.Session
@@ -26,7 +27,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -45,6 +48,8 @@ data class PlayerState(
     val breathRemainingMs: Long = 0,
     val breathTotalMs: Long = 0,
     val breathPatternName: String = "",
+    /** "Sanft aufwachen": wall clock time (ms) at which the birds are fully awake. */
+    val wakeAt: Long? = null,
 )
 
 /** A breathing rhythm: seconds for inhale, hold, exhale, hold. */
@@ -88,6 +93,17 @@ class PlaybackController(
     val lightning: SharedFlow<Float> = _lightning
 
     private var breathEndAt: Long? = null
+    private var stormStart = 0L
+
+    /** How long the last start took until the rain could be heard (diagnosis in the settings). */
+    data class StartInfo(val ms: Long, val output: String, val warm: Boolean)
+    private val _startInfo = MutableStateFlow<StartInfo?>(null)
+    val startInfo: StateFlow<StartInfo?> = _startInfo.asStateFlow()
+    private var playPressedAt = 0L
+    private var warmStart = false
+
+    /** After a pause the audio output stays open for a while: Bluetooth stays connected and Play is instant. */
+    private val idleStop = Runnable { if (!_state.value.isPlaying) engine.stop() }
 
     @Volatile var settings: Settings = Settings()
         private set
@@ -106,9 +122,23 @@ class PlaybackController(
 
     var service: PlaybackService? = null
 
+    /** Settings and the last mix are loaded (needed when the app is started by a widget or shortcut). */
+    private val ready = kotlinx.coroutines.CompletableDeferred<Unit>()
+    suspend fun awaitReady() = ready.await()
+
     init {
+        engine.mixer.onAudible = { _ ->
+            val ms = SystemClock.elapsedRealtime() - playPressedAt
+            main.post { _startInfo.value = StartInfo(ms, engine.outputName(), warmStart) }
+        }
         engine.mixer.onLightning = { strength, distance ->
             _lightning.tryEmit((strength * (1f - 0.75f * distance)).coerceIn(0.1f, 1f))
+        }
+        // keep the home screen widget in sync (only when something visible changes)
+        scope.launch {
+            state.map { Triple(it.isPlaying, it.mix.name + "|" + it.mix.icon, it.timerRemainingMs != null) }
+                .distinctUntilChanged()
+                .collect { RainWidget.push(context, _state.value) }
         }
         scope.launch {
             repo.settings.collect { s ->
@@ -117,31 +147,45 @@ class PlaybackController(
             }
         }
         scope.launch {
+            settings = repo.settings.first()
             val saved = repo.currentMix.first()
-            if (saved != null && !_state.value.isPlaying) {
-                _state.update { it.copy(mix = saved) }
+            if (!_state.value.isPlaying) {
+                // hand the mix to the engine as well (before, only the screen knew it – Play then stayed silent)
+                applyMix(saved ?: _state.value.mix, persist = false)
             }
             // start decoding the last mix right away, so "play" is instant
             engine.store.prefetch(recordingsOf(_state.value.mix))
+            ready.complete(Unit)
         }
     }
 
     // ------------------------------------------------------------------ playback
 
     fun play(mix: Mix? = null) {
-        if (mix != null) applyMix(mix, persist = true)
+        // always make sure the engine plays exactly what the screen shows
+        applyMix(mix ?: _state.value.mix, persist = mix != null)
         val s = _state.value
         if (!requestFocus()) return
         val m = engine.mixer
+        main.removeCallbacks(idleStop)
+        playPressedAt = SystemClock.elapsedRealtime()
+        engine.store.prefetch(recordingsOf(s.mix))
         if (!engine.isRunning) {
+            warmStart = false
             m.setFadeImmediately(0f)
             m.thunder.resetSchedule()
-            engine.start()
+            m.startGate()
             m.fadeTo(1f, settings.fadeInSec.toFloat())
+            engine.start()
+        } else if (!s.isPlaying) {
+            warmStart = true
+            m.startGate()
+            m.fadeTo(1f, minOf(settings.fadeInSec.toFloat(), 2f))
         } else {
             m.fadeTo(1f, 1.5f)
         }
         if (!s.isPlaying) {
+            if (stormStart == 0L) stormStart = SystemClock.elapsedRealtime()
             playingSince = SystemClock.elapsedRealtime()
             if (sessionStart == 0L) sessionStart = System.currentTimeMillis()
         }
@@ -167,7 +211,10 @@ class PlaybackController(
         timerEndAt = null
         _state.update { it.copy(isPlaying = false, fadingOut = false, timerRemainingMs = timerPausedRemaining) }
         engine.mixer.fadeTo(0f, 1.2f) {
-            main.post { if (!_state.value.isPlaying) engine.stop() }
+            main.post {
+                main.removeCallbacks(idleStop)
+                if (!_state.value.isPlaying) main.postDelayed(idleStop, KEEP_ALIVE_MS)
+            }
         }
         releaseWakeLock()
         if (!transient) abandonFocus()
@@ -184,8 +231,11 @@ class PlaybackController(
         timerEndAt = null
         timerPausedRemaining = null
         timerChosen = false
+        stormStart = 0L
+        _state.update { it.copy(wakeAt = null) }
         stopBreathing()
         engine.mixer.windDown = 0f
+        main.removeCallbacks(idleStop)
         engine.stop()
         engine.store.clear()
         releaseWakeLock()
@@ -213,6 +263,7 @@ class PlaybackController(
         m.thunder.enabled = mix.thunderOn
         engine.store.prefetch(recordingsOf(mix))
         _state.update { it.copy(mix = mix) }
+        stormTick(_state.value)
         if (persist) {
             saveJob?.cancel()
             saveJob = scope.launch {
@@ -267,6 +318,7 @@ class PlaybackController(
 
     fun setTimer(minutes: Int) {
         timerChosen = true
+        cancelWake()
         if (minutes <= 0) {
             timerEndAt = null
             timerPausedRemaining = null
@@ -281,6 +333,7 @@ class PlaybackController(
     /** Timer that ends at a clock time (tomorrow if the time has already passed today). */
     fun setTimerUntil(hour: Int, minute: Int) {
         timerChosen = true
+        cancelWake()
         val now = java.util.Calendar.getInstance()
         val target = (now.clone() as java.util.Calendar).apply {
             set(java.util.Calendar.HOUR_OF_DAY, hour); set(java.util.Calendar.MINUTE, minute)
@@ -290,8 +343,72 @@ class PlaybackController(
         startTimer(target.timeInMillis - now.timeInMillis)
     }
 
+    // ------------------------------------------------------------------ gentle wake-up
+
+    /**
+     * "Sanft aufwachen": the rain runs through the night (no sleep timer). From [WAKE_LEAD_MS] before the
+     * chosen time it gets lighter and morning birds wake up; half an hour after it the app stops.
+     */
+    fun setWake(hour: Int, minute: Int) {
+        timerChosen = true
+        timerEndAt = null
+        timerPausedRemaining = null
+        cancelFadeOut()
+        val now = java.util.Calendar.getInstance()
+        val target = (now.clone() as java.util.Calendar).apply {
+            set(java.util.Calendar.HOUR_OF_DAY, hour); set(java.util.Calendar.MINUTE, minute)
+            set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0)
+            if (!after(now)) add(java.util.Calendar.DAY_OF_MONTH, 1)
+        }
+        engine.mixer.windDown = 0f
+        _state.update { it.copy(wakeAt = target.timeInMillis, timerRemainingMs = null, timerTotalMs = 0) }
+        engine.store.prefetch(listOf("birds"))
+        ensureTicking()
+    }
+
+    fun cancelWake() {
+        if (_state.value.wakeAt == null) return
+        _state.update { it.copy(wakeAt = null) }
+        applyMix(_state.value.mix, persist = false) // undo the morning changes
+    }
+
+    private fun wakeTick(st: PlayerState) {
+        val wake = st.wakeAt ?: return
+        if (!st.isPlaying) return
+        val now = System.currentTimeMillis()
+        if (now > wake + WAKE_AFTER_MS) {
+            stopAll(closeApp = false)
+            return
+        }
+        val p = ((now - (wake - WAKE_LEAD_MS)).toFloat() / WAKE_LEAD_MS).coerceIn(0f, 1f)
+        if (p <= 0f) return
+        val m = engine.mixer
+        val mix = st.mix
+        val vols = mix.volumes.mapValues { (id, v) -> if (id == "birds") v else v * (1f - 0.6f * p) }.toMutableMap()
+        vols["birds"] = maxOf(mix.volumes["birds"] ?: 0f, 0.75f * p)
+        m.setVolumes(vols)
+        m.warmth = mix.warmth * (1f - p)
+        m.windDown = 0f
+        m.thunder.enabled = false
+        m.liveliness = mix.liveliness * (1f - p) + 0.4f * p
+    }
+
+    // ------------------------------------------------------------------ storm passing
+
+    private fun stormTick(st: PlayerState) {
+        val mix = st.mix
+        if (!mix.thunderOn || !mix.stormPass || !st.isPlaying || stormStart == 0L) return
+        val t = (SystemClock.elapsedRealtime() - stormStart).toDouble() / STORM_PERIOD_MS
+        // 0 = far away, 1 = closest; the storm starts far away and keeps coming back
+        val close = kotlin.math.sin(Math.PI * (t % 1.0)).let { (it * it).toFloat() }
+        val m = engine.mixer
+        m.thunder.distance = mix.thunderDistance + (1f - mix.thunderDistance) * (1f - close)
+        m.thunder.frequency = (mix.thunderFrequency * (0.35f + 0.9f * close)).coerceIn(0.05f, 1f)
+    }
+
     fun addTime(minutes: Int) {
         timerChosen = true
+        cancelWake()
         val remaining = currentRemaining() ?: 0L
         startTimer(remaining + minutes * 60_000L)
     }
@@ -334,6 +451,8 @@ class PlaybackController(
             val left = end - SystemClock.elapsedRealtime()
             if (left <= 0) stopBreathing() else _state.update { it.copy(breathRemainingMs = left) }
         }
+        wakeTick(_state.value)
+        stormTick(_state.value)
         val st = _state.value
         val end = timerEndAt
         val sessionMin = (sessionMs + (playingSince?.let { SystemClock.elapsedRealtime() - it } ?: 0L)) / 60000f
@@ -426,5 +545,12 @@ class PlaybackController(
     private fun releaseWakeLock() {
         wakeLock?.let { if (it.isHeld) it.release() }
         wakeLock = null
+    }
+
+    companion object {
+        private const val KEEP_ALIVE_MS = 45_000L
+        private const val WAKE_LEAD_MS = 15 * 60_000L
+        private const val WAKE_AFTER_MS = 30 * 60_000L
+        private const val STORM_PERIOD_MS = 32 * 60_000L
     }
 }

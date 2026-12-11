@@ -38,6 +38,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun play(mix: Mix) = controller.play(mix)
     fun setTimerUntil(h: Int, m: Int) = controller.setTimerUntil(h, m)
+    fun setWake(h: Int, m: Int) = controller.setWake(h, m)
+    fun cancelWake() = controller.cancelWake()
+    val startInfo = controller.startInfo
     fun startBreathing(p: BreathPattern, minutes: Int) = controller.startBreathing(p, minutes)
     fun stopBreathing() = controller.stopBreathing()
 

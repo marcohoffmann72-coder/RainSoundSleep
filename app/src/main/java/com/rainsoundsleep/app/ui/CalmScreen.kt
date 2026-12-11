@@ -65,6 +65,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import android.content.Context
+import android.os.Build
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.os.VibratorManager
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -405,16 +411,42 @@ private fun FactCard(f: Fact, modifier: Modifier) {
     }
 }
 
+private fun vibratorOf(context: Context): Vibrator? = try {
+    val v = if (Build.VERSION.SDK_INT >= 31) {
+        (context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as VibratorManager).defaultVibrator
+    } else {
+        @Suppress("DEPRECATION")
+        context.getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
+    }
+    v.takeIf { it.hasVibrator() }
+} catch (_: Exception) {
+    null
+}
+
 /** Full screen breathing guide, in sync with the rain (the mixer drives the rhythm). */
 @Composable
-fun BreathingScreen(player: PlayerState, vm: MainViewModel) {
+fun BreathingScreen(player: PlayerState, haptics: Boolean, vm: MainViewModel) {
     BackHandler { vm.stopBreathing() }
     var stage by remember { mutableIntStateOf(0) }
     var progress by remember { mutableFloatStateOf(0f) }
-    LaunchedEffect(Unit) {
+    val context = LocalContext.current
+    val vibrator = remember { vibratorOf(context) }
+    LaunchedEffect(haptics) {
+        var last = -1
         while (true) {
             withFrameNanos { }
             val (s, p) = vm.controller.breathPhase()
+            if (s != last) {
+                // gentle cue at every new phase: one tap to breathe in, two to breathe out
+                if (haptics && last != -1 && vibrator != null) {
+                    when (s) {
+                        0 -> vibrator.vibrate(VibrationEffect.createOneShot(45, 90))
+                        2 -> vibrator.vibrate(VibrationEffect.createWaveform(longArrayOf(0, 35, 110, 35), intArrayOf(0, 70, 0, 70), -1))
+                        else -> vibrator.vibrate(VibrationEffect.createOneShot(20, 40))
+                    }
+                }
+                last = s
+            }
             stage = s; progress = p
         }
     }

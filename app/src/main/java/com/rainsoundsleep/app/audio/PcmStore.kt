@@ -11,15 +11,16 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 
 /**
- * Decodes the Ogg assets on demand (streaming: a sound is handed to the player after ~2 s of audio are
+ * Decodes the Ogg assets on demand (streaming: a sound is handed to the player after ~1 s of audio is
  * decoded, the rest follows in the background) and frees them when they have not been used for a while.
- * Rain layers decode on two threads; thunder clips on a separate low-priority thread so they never
- * hold up the rain.
+ * Every sound layer gets its own decoder thread at once – nothing ever waits in a queue behind another
+ * sound (that was the cause of the "sometimes delayed" start). Thunder clips decode one after another on
+ * a low-priority thread so they never compete with the rain.
  */
 class PcmStore(private val context: Context) {
     private val cache = ConcurrentHashMap<String, PcmData>()
     private val waiters = ConcurrentHashMap<String, MutableList<(PcmData) -> Unit>>()
-    private val layerExec = Executors.newFixedThreadPool(2) { r -> Thread(r, "pcm-decoder").apply { priority = Thread.NORM_PRIORITY } }
+    private val layerExec = Executors.newCachedThreadPool { r -> Thread(r, "pcm-decoder").apply { priority = Thread.NORM_PRIORITY + 1 } }
     private val thunderExec = Executors.newSingleThreadExecutor { r -> Thread(r, "pcm-thunder").apply { priority = Thread.MIN_PRIORITY + 1 } }
 
     /** Fully decoded data (thunder clips need the whole clip). */
@@ -50,6 +51,8 @@ class PcmStore(private val context: Context) {
             } catch (t: Throwable) {
                 Log.e(TAG, "Could not decode $asset", t)
                 synchronized(waiters) { waiters.remove(asset) }
+                cache.remove(asset)
+                failed.add(asset)
             }
         }
     }
@@ -62,6 +65,12 @@ class PcmStore(private val context: Context) {
     }
 
     fun clear() = cache.clear()
+
+    /** Assets that could not be decoded (the mixer then stops waiting for them). */
+    val failed: MutableSet<String> = ConcurrentHashMap.newKeySet()
+
+    /** Is a layer far enough decoded to start playing? */
+    fun isStartable(asset: String): Boolean = cache[asset] != null
 
     private fun decode(assetPath: String, onStart: (PcmData) -> Unit): PcmData {
         val extractor = MediaExtractor()
@@ -190,6 +199,6 @@ class PcmStore(private val context: Context) {
 
     companion object {
         private const val TAG = "PcmStore"
-        private const val START_FRAMES = 2 * SAMPLE_RATE
+        private const val START_FRAMES = SAMPLE_RATE
     }
 }

@@ -58,7 +58,8 @@ object Presets {
             id = "preset_grollen", name = "Fernes Grollen", icon = "cloud",
             description = "Leiser Regen, das Gewitter zieht vorbei",
             volumes = mapOf("rain_soft" to 0.6f, "synth_rain" to 0.4f),
-            thunderOn = true, thunderLevel = 0.6f, thunderFrequency = 0.35f, thunderDistance = 1f, liveliness = 0.4f,
+            thunderOn = true, thunderLevel = 0.6f, thunderFrequency = 0.35f, thunderDistance = 0.6f, liveliness = 0.4f,
+            stormPass = true,
         ),
         Mix(
             id = "preset_meer", name = "Regen am Meer", icon = "sea",

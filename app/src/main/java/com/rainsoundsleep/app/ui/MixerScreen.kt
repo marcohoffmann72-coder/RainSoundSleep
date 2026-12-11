@@ -110,7 +110,15 @@ fun MixerScreen(player: PlayerState, masterVolume: Float, vm: MainViewModel) {
                     if (mix.thunderOn) {
                         LabeledSlider("Lautstärke", mix.thunderLevel, "${(mix.thunderLevel * 100).roundToInt()} %") { v -> edit { it.copy(thunderLevel = v) } }
                         LabeledSlider("Häufigkeit", mix.thunderFrequency, frequencyLabel(mix.thunderFrequency)) { v -> edit { it.copy(thunderFrequency = v) } }
-                        LabeledSlider("Entfernung", mix.thunderDistance, distanceLabel(mix.thunderDistance)) { v -> edit { it.copy(thunderDistance = v) } }
+                        LabeledSlider(
+                            if (mix.stormPass) "Kommt am nächsten bis" else "Entfernung",
+                            mix.thunderDistance, distanceLabel(mix.thunderDistance),
+                        ) { v -> edit { it.copy(thunderDistance = v) } }
+                        SwitchRow(
+                            "Gewitter zieht vorbei",
+                            "Das Gewitter nähert sich aus der Ferne, zieht über dich hinweg und verschwindet wieder – etwa alle 30 Minuten.",
+                            mix.stormPass,
+                        ) { on -> edit { it.copy(stormPass = on) } }
                         TextButton(onClick = { vm.strike() }, enabled = player.isPlaying) {
                             Icon(Icons.Rounded.Bolt, null, Modifier.size(18.dp), tint = Rain.Bolt); Spacer(Modifier.width(6.dp))
                             Text("Donner jetzt auslösen")

@@ -24,6 +24,11 @@ Updates lassen sich direkt über die vorhandene Version installieren (fester Sig
   (über die Timer-Dauer leiser und dunkler).
 - **Schlaftagebuch**: morgens ein Tipp „Wie hast du geschlafen?“ – zeigt, nach welchem Regen du am besten schläfst.
 - **App-Shortcuts** (Icon gedrückt halten): Gewitternacht, Tiefschlaf, Atem-Regen.
+- **Homescreen-Widget** mit Szenenbild und Play/Pause.
+- **Sanft aufwachen**: Regen läuft die Nacht durch, 15 min vor der Weckzeit wird er leichter und Morgenvögel erwachen.
+- **Gewitter zieht vorbei**: das Gewitter nähert sich, zieht über dich hinweg und entfernt sich wieder.
+- **Atem-Vibration**: Ein- und Ausatmen werden auch mit geschlossenen Augen spürbar angekündigt.
+- **Start-Diagnose** unter „Mehr“: misst die Zeit bis zum ersten Ton und zeigt die Audio-Ausgabe.
 - **Gewitter**: 9 echte Donner + synthetisches Grollen, jeder Einschlag neu variiert (Entfernungsfilter,
   Tonhöhe, Panorama, Landschaftshall), Gewitterzellen, Regen schwillt nach nahem Donner an.
   Regler für Lautstärke, Häufigkeit, Entfernung, „Donner jetzt“.

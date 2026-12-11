@@ -123,6 +123,7 @@ fun SleepScreen(player: PlayerState, settings: Settings, vm: MainViewModel, onEx
                     Text(
                         when {
                             !player.isPlaying -> "Pausiert"
+                            player.wakeAt != null -> "Wecken ${clockOf(player.wakeAt)}"
                             t != null -> "Timer ${formatClock(t)}"
                             else -> player.mix.name
                         },

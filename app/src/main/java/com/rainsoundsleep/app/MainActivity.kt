@@ -50,12 +50,15 @@ class MainActivity : ComponentActivity() {
     /** Launcher shortcuts (long press on the app icon). */
     private fun handleShortcut(intent: Intent?) {
         val c = (application as RainApp).controller
-        when (intent?.getStringExtra("shortcut")) {
-            "storm" -> c.play(Presets.all.first { it.id == "preset_gewitternacht" })
-            "deep" -> c.play(Presets.all.first { it.id == "preset_tiefschlaf" })
-            "breath" -> c.startBreathing(BreathPattern.all[1], 5)
-            else -> return
-        }
+        val which = intent?.getStringExtra("shortcut") ?: return
         intent.removeExtra("shortcut")
+        lifecycleScope.launch {
+            c.awaitReady() // settings and last mix loaded first
+            when (which) {
+                "storm" -> c.play(Presets.all.first { it.id == "preset_gewitternacht" })
+                "deep" -> c.play(Presets.all.first { it.id == "preset_tiefschlaf" })
+                "breath" -> c.startBreathing(BreathPattern.all[1], 5)
+            }
+        }
     }
 }

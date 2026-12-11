@@ -153,12 +153,16 @@ private fun Hero(
         LightningOverlay(vm.lightning, enabled = settings.showLightning && player.isPlaying, modifier = Modifier.matchParentSize())
         // top scrim for the status bar and the greeting
         Box(
-            Modifier.fillMaxWidth().height(170.dp)
-                .background(Brush.verticalGradient(listOf(Color(0xAA050912), Color.Transparent)))
+            Modifier.fillMaxWidth().height(220.dp)
+                .background(Brush.verticalGradient(listOf(Color(0xCC050912), Color(0x66050912), Color.Transparent)))
         )
         Column(Modifier.statusBarsPadding().padding(horizontal = 20.dp, vertical = 14.dp)) {
-            Text(greeting(), style = MaterialTheme.typography.displaySmall, color = Color.White)
-            Text("Regen an, Bildschirm aus, loslassen.", style = MaterialTheme.typography.bodyLarge, color = Color(0xFFC9D4E8))
+            val shadow = androidx.compose.ui.graphics.Shadow(Color.Black.copy(alpha = 0.7f), blurRadius = 16f)
+            Text(greeting(), style = MaterialTheme.typography.displaySmall.copy(shadow = shadow), color = Color.White)
+            Text(
+                "Regen an, Bildschirm aus, loslassen.",
+                style = MaterialTheme.typography.bodyLarge.copy(shadow = shadow), color = Color(0xFFDCE5F3),
+            )
         }
 
         Column(
@@ -218,6 +222,7 @@ private fun Hero(
                 val timer = player.timerRemainingMs
                 Text(
                     when {
+                        player.wakeAt != null -> "Sanft wecken um ${clockOf(player.wakeAt)} Uhr"
                         timer != null && player.fadingOut -> "Blendet sanft aus … ${formatClock(timer)}"
                         timer != null -> "Schlaf-Timer ${formatClock(timer)}" +
                             if (player.mix.windDown) " · Einschlaf-Kurve" else ""
@@ -225,7 +230,7 @@ private fun Hero(
                         else -> "Tippe auf Play – der Regen beginnt sofort"
                     },
                     style = MaterialTheme.typography.titleMedium,
-                    color = if (timer != null) Rain.Text else Rain.TextDim,
+                    color = if (player.wakeAt != null) Rain.Calm else if (timer != null) Rain.Text else Rain.TextDim,
                 )
                 if (timer != null && player.timerTotalMs > 0) {
                     Spacer(Modifier.height(8.dp))
@@ -538,6 +543,9 @@ private val tips = listOf(
     "Der „Sanft-Modus“ glättet Lautstärkespitzen – gut, wenn du schreckhaft bist oder Gedanken kreisen.",
     "Halte den App-Icon gedrückt: Gewitternacht, Tiefschlaf und Atem-Regen starten direkt.",
     "Blitze im Bild kommen vor dem Donner – je weiter weg das Gewitter, desto länger die Pause.",
+    "Im Timer kannst du „Sanft aufwachen“ wählen: Der Regen läuft die Nacht durch und morgens erwachen die Vögel.",
+    "Leg dir das RainSoundSleep-Widget auf den Startbildschirm – Regen mit einem Tipp, ohne die App zu öffnen.",
+    "„Gewitter zieht vorbei“ im Mixer: Das Gewitter kommt näher, zieht über dich hinweg und verschwindet wieder.",
 )
 
 @Composable

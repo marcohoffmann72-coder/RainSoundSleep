@@ -61,21 +61,42 @@ class Mixer(
     }
 
     // ---------- fade envelope (start / pause / sleep timer) ----------
-    @Volatile private var fadeTarget = 0f
-    @Volatile private var fadeStep = 0f
-    @Volatile private var fadeDone: (() -> Unit)? = null
-    private var fade = 0f
-    val fadeLevel: Float get() = fade
+    // Works directly on the output gain. Fading in rises linearly in amplitude, so the rain is audible
+    // right away (-20 dB after 10 % of the fade) instead of creeping out of silence; fading out falls
+    // quadratically for a soft, natural tail.
+    private class FadeRequest(val target: Float, val frames: Int, val onDone: (() -> Unit)?)
+    @Volatile private var fadeRequest: FadeRequest? = null
+    private var fadeGain = 0f
+    private var fadeStart = 0f
+    private var fadeTarget = 0f
+    private var fadeTotal = 0
+    private var fadePos = 0
+    private var fadeDone: (() -> Unit)? = null
+    val fadeLevel: Float get() = fadeGain
 
     fun fadeTo(target: Float, seconds: Float, onDone: (() -> Unit)? = null) {
-        val frames = max(1f, seconds * SAMPLE_RATE)
-        fadeDone = onDone
-        fadeStep = abs(target - fade) / frames
-        fadeTarget = target
+        fadeRequest = FadeRequest(target.coerceIn(0f, 1f), max(1f, seconds * SAMPLE_RATE).toInt(), onDone)
     }
 
+    /** Only while the audio thread is not running. */
     fun setFadeImmediately(v: Float) {
-        fade = v; fadeTarget = v; fadeStep = 0f
+        fadeRequest = null
+        fadeGain = v; fadeTarget = v; fadeTotal = 0; fadeDone = null
+    }
+
+    // ---------- start gate & start-up measurement ----------
+    @Volatile private var holdFrames = -1
+    @Volatile private var markFrames = -1
+    /** Called (on the audio thread) with the number of frames from [startGate] until sound was produced. */
+    @Volatile var onAudible: ((Int) -> Unit)? = null
+
+    /**
+     * The fade-in waits (at most [MAX_HOLD]) until all recordings of the mix are ready, so a mix always
+     * starts as a whole instead of one layer after another.
+     */
+    fun startGate() {
+        holdFrames = 0
+        markFrames = 0
     }
 
     // ---------- layers ----------
@@ -182,6 +203,22 @@ class Mixer(
         swellDb *= exp(-n / (14f * SAMPLE_RATE))
         val breathDb = breathBlock(n)
 
+        fadeRequest?.let { req ->
+            fadeRequest = null
+            fadeStart = fadeGain; fadeTarget = req.target; fadeTotal = req.frames; fadePos = 0
+            fadeDone = req.onDone
+        }
+        if (fadeGain == 0f && fadeTotal == 0 && holdFrames < 0) {
+            // paused (engine kept alive for a quick restart): silence, nearly no CPU
+            java.util.Arrays.fill(outL, 0, n, 0f)
+            java.util.Arrays.fill(outR, 0, n, 0f)
+            fadeDone?.let { cb -> fadeDone = null; cb() }
+            return
+        }
+        var waiting = false
+        // fresh start: layers take their level at once, the fade-in alone shapes the start
+        val snapLayers = holdFrames >= 0
+
         for (layer in layers) {
             val vol = volumes[layer.def.id] ?: 0f
             val drift = layer.drift.nextBlock(n) * live * 3f
@@ -193,6 +230,7 @@ class Mixer(
                 // not decoded yet: request it and keep the gain at zero, so it fades in once ready
                 layer.gain.snap(0f)
                 layer.render(outL, outR, 0, gains)
+                waiting = true
                 continue
             }
             if (target < 1e-6f && layer.gain.value < 1e-6f) {
@@ -206,6 +244,7 @@ class Mixer(
                 continue
             }
             layer.silentFrames = 0
+            if (snapLayers) layer.gain.snap(target)
             for (i in 0 until n) gains[i] = layer.gain.next()
             if (layer.def.inside) layer.render(inL, inR, n, gains) else layer.render(outL, outR, n, gains)
         }
@@ -224,6 +263,12 @@ class Mixer(
             }
         }
         thunder.render(outL, outR, n)
+
+        if (holdFrames >= 0) {
+            holdFrames += n
+            if (!waiting || holdFrames > MAX_HOLD) holdFrames = -1
+        }
+        val holding = holdFrames >= 0
 
         // perspective: "Drinnen" muffles everything that happens outside (24 dB/oct low-pass)
         indoorSmooth.target = indoor.coerceIn(0f, 1f)
@@ -248,13 +293,20 @@ class Mixer(
         toneBlock(n)
 
         masterSmooth.target = master.coerceIn(0f, 1f) * duck * dbToGain(-9f * windDown.coerceIn(0f, 1f))
+        var peakOut = 0f
         for (i in 0 until n) {
             // fade envelope
-            if (fade != fadeTarget) {
-                fade = if (fade < fadeTarget) minOf(fadeTarget, fade + fadeStep) else maxOf(fadeTarget, fade - fadeStep)
+            if (fadeTotal > 0 && !holding) {
+                fadePos++
+                val x = fadePos.toFloat() / fadeTotal
+                fadeGain = if (fadeTarget >= fadeStart) fadeStart + (fadeTarget - fadeStart) * x
+                else fadeTarget + (fadeStart - fadeTarget) * (1f - x) * (1f - x)
+                if (fadePos >= fadeTotal) {
+                    fadeGain = fadeTarget; fadeTotal = 0
+                }
             }
             val m = masterSmooth.next()
-            val g = fade * fade * m          // squared: sounds linear to the ear
+            val g = fadeGain * m
             var l = (outL[i] + inL[i]) * g
             var r = (outR[i] + inR[i]) * g
 
@@ -272,8 +324,18 @@ class Mixer(
             r = (dr * limGain).coerceIn(-1f, 1f)
             outL[i] = l
             outR[i] = r
+            val a = abs(l)
+            if (a > peakOut) peakOut = a
         }
-        if (fade == fadeTarget) {
+        if (markFrames >= 0) {
+            markFrames += n
+            if (peakOut > 0.001f) {
+                val f = markFrames
+                markFrames = -1
+                onAudible?.invoke(f)
+            } else if (markFrames > 30 * SAMPLE_RATE) markFrames = -1
+        }
+        if (fadeTotal == 0) {
             fadeDone?.let { cb ->
                 fadeDone = null
                 cb()
@@ -352,5 +414,6 @@ class Mixer(
     companion object {
         private const val LIMIT = 0.89f
         private const val UNLOAD_AFTER = 60 * SAMPLE_RATE
+        private const val MAX_HOLD = SAMPLE_RATE * 3 / 2
     }
 }

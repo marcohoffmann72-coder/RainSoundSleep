@@ -21,6 +21,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
@@ -46,6 +48,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -85,7 +88,7 @@ fun MainScreen(vm: MainViewModel) {
     }
 
     if (player.breathing) {
-        BreathingScreen(player, vm)
+        BreathingScreen(player, settings.breathHaptics, vm)
         return
     }
     if (sleepMode) {
@@ -142,6 +145,11 @@ fun MainScreen(vm: MainViewModel) {
                 }
                 }
             }
+            // the status bar keeps a dark backdrop, so scrolled content never runs under the clock
+            Box(
+                Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars)
+                    .background(Brush.verticalGradient(listOf(Rain.Night.copy(alpha = 0.92f), Rain.Night.copy(alpha = 0.75f))))
+            )
         }
     }
 
@@ -151,6 +159,9 @@ fun MainScreen(vm: MainViewModel) {
             onDismiss = { timerSheet = false },
             onSelect = { m -> vm.setTimer(m); timerSheet = false },
             onSelectUntil = { h, m -> vm.setTimerUntil(h, m); timerSheet = false },
+            wakeAt = player.wakeAt,
+            onWake = { h, m -> vm.setWake(h, m); timerSheet = false },
+            onCancelWake = { vm.cancelWake() },
         )
     }
 }

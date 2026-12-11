@@ -22,6 +22,8 @@ data class Mix(
     val gentle: Boolean = false,
     /** Quieter and darker towards the end of the sleep timer. */
     val windDown: Boolean = false,
+    /** The storm moves: far away → overhead → far away again, over about half an hour. */
+    val stormPass: Boolean = false,
 ) {
     val activeLayerCount: Int get() = volumes.count { it.value > 0.001f }
 
@@ -31,7 +33,7 @@ data class Mix(
         val keys = volumes.keys + o.volumes.keys
         return keys.all { close(volumes[it] ?: 0f, o.volumes[it] ?: 0f) } && thunderOn == o.thunderOn &&
             (!thunderOn || (close(thunderLevel, o.thunderLevel) && close(thunderFrequency, o.thunderFrequency) &&
-                close(thunderDistance, o.thunderDistance))) && close(indoor, o.indoor) && close(liveliness, o.liveliness) &&
+                close(thunderDistance, o.thunderDistance) && stormPass == o.stormPass)) && close(indoor, o.indoor) && close(liveliness, o.liveliness) &&
             close(warmth, o.warmth) && gentle == o.gentle && windDown == o.windDown
     }
 
@@ -41,7 +43,7 @@ data class Mix(
         put("thunderOn", thunderOn); put("thunderLevel", thunderLevel.toDouble())
         put("thunderFrequency", thunderFrequency.toDouble()); put("thunderDistance", thunderDistance.toDouble())
         put("indoor", indoor.toDouble()); put("liveliness", liveliness.toDouble())
-        put("warmth", warmth.toDouble()); put("gentle", gentle); put("windDown", windDown)
+        put("warmth", warmth.toDouble()); put("gentle", gentle); put("windDown", windDown); put("stormPass", stormPass)
     }
 
     companion object {
@@ -64,6 +66,7 @@ data class Mix(
                 warmth = o.optDouble("warmth", 0.0).toFloat(),
                 gentle = o.optBoolean("gentle", false),
                 windDown = o.optBoolean("windDown", false),
+                stormPass = o.optBoolean("stormPass", false),
             )
         }
 
@@ -82,7 +85,7 @@ data class Mix(
 }
 
 data class Settings(
-    val fadeInSec: Int = 8,
+    val fadeInSec: Int = 3,
     val fadeOutSec: Int = 90,
     val defaultTimerMin: Int = 60,
     val closeAppOnTimerEnd: Boolean = true,
@@ -92,12 +95,13 @@ data class Settings(
     val sleepDim: Boolean = true,
     val masterVolume: Float = 1f,
     val showLightning: Boolean = true,
+    val breathHaptics: Boolean = true,
 ) {
     fun toJson(): String = JSONObject().apply {
         put("fadeInSec", fadeInSec); put("fadeOutSec", fadeOutSec); put("defaultTimerMin", defaultTimerMin)
         put("closeAppOnTimerEnd", closeAppOnTimerEnd); put("pauseOnNoisy", pauseOnNoisy)
         put("mixWithOthers", mixWithOthers); put("sleepClock", sleepClock); put("sleepDim", sleepDim)
-        put("masterVolume", masterVolume.toDouble()); put("showLightning", showLightning)
+        put("masterVolume", masterVolume.toDouble()); put("showLightning", showLightning); put("breathHaptics", breathHaptics)
     }.toString()
 
     companion object {
@@ -117,6 +121,7 @@ data class Settings(
                     sleepDim = o.optBoolean("sleepDim", d.sleepDim),
                     masterVolume = o.optDouble("masterVolume", 1.0).toFloat(),
                     showLightning = o.optBoolean("showLightning", true),
+                    breathHaptics = o.optBoolean("breathHaptics", true),
                 )
             } catch (_: Exception) {
                 Settings()

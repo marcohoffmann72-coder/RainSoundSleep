@@ -4,4 +4,7 @@
     <string name="sc_storm">Gewitternacht</string>
     <string name="sc_deep">Tiefschlaf</string>
     <string name="sc_breath">Atem-Regen</string>
+    <string name="widget_default">Sanfter Landregen</string>
+    <string name="widget_toggle">Regen an oder aus</string>
+    <string name="widget_description">Regen mit einem Tipp starten und stoppen</string>
 </resources>

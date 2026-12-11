@@ -1,6 +1,7 @@
 package com.rainsoundsleep.app.ui
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -107,6 +108,12 @@ fun layerIcon(id: String): ImageVector = when (id) {
     else -> Icons.Rounded.WaterDrop
 }
 
+/** Wall clock time "HH:mm" of an epoch time. */
+fun clockOf(epochMs: Long): String {
+    val t = java.time.Instant.ofEpochMilli(epochMs).atZone(java.time.ZoneId.systemDefault()).toLocalTime()
+    return "%02d:%02d".format(t.hour, t.minute)
+}
+
 fun formatClock(ms: Long): String {
     val totalSec = (ms / 1000).coerceAtLeast(0)
     val h = totalSec / 3600
@@ -171,6 +178,9 @@ fun TimerSheet(
     onDismiss: () -> Unit,
     onSelect: (Int) -> Unit,
     onSelectUntil: (Int, Int) -> Unit,
+    wakeAt: Long?,
+    onWake: (Int, Int) -> Unit,
+    onCancelWake: () -> Unit,
 ) {
     var custom by remember { mutableFloatStateOf(45f) }
     // "bis Uhrzeit": quarter hours from the next one on
@@ -179,9 +189,15 @@ fun TimerSheet(
         now.withSecond(0).withNano(0).plusMinutes((15 - now.minute % 15).toLong())
     }
     var until by remember { mutableFloatStateOf(4f) }
+    // wake-up time 4:00 … 11:00 in quarter hours, default 6:30
+    var wake by remember { mutableFloatStateOf(10f) }
+    val wakeTime = java.time.LocalTime.of(4, 0).plusMinutes(wake.roundToInt() * 15L)
     val untilTime = base.plusMinutes(until.roundToInt() * 15L)
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = Rain.Deep) {
-        Column(Modifier.padding(horizontal = 24.dp).padding(bottom = 32.dp)) {
+        Column(
+            Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState())
+                .padding(horizontal = 24.dp).padding(bottom = 32.dp)
+        ) {
             Text("Schlaf-Timer", style = MaterialTheme.typography.titleLarge)
             Spacer(Modifier.height(4.dp))
             Text(
@@ -211,6 +227,26 @@ fun TimerSheet(
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                 TextButton(onClick = { onSelectUntil(untilTime.hour, untilTime.minute) }) {
                     Text("Bis %02d:%02d Uhr".format(untilTime.hour, untilTime.minute))
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            Text("Sanft aufwachen", style = MaterialTheme.typography.titleMedium)
+            Text(
+                "Statt eines Timers läuft der Regen die ganze Nacht. 15 Minuten vor der Uhrzeit wird er leichter " +
+                    "und die Morgenvögel erwachen. Ersetzt keinen Wecker – das Handy darf dafür nicht stumm sein.",
+                style = MaterialTheme.typography.bodyMedium, color = Rain.TextDim,
+            )
+            if (wakeAt != null) {
+                val t = java.time.Instant.ofEpochMilli(wakeAt).atZone(java.time.ZoneId.systemDefault()).toLocalTime()
+                Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    Text("Aktiv: %02d:%02d Uhr".format(t.hour, t.minute), color = Rain.Calm, modifier = Modifier.weight(1f))
+                    TextButton(onClick = onCancelWake) { Text("Aus") }
+                }
+            }
+            Slider(value = wake, onValueChange = { wake = it }, valueRange = 0f..28f, steps = 27)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                TextButton(onClick = { onWake(wakeTime.hour, wakeTime.minute) }) {
+                    Text("Wecken um %02d:%02d Uhr".format(wakeTime.hour, wakeTime.minute))
                 }
             }
         }
