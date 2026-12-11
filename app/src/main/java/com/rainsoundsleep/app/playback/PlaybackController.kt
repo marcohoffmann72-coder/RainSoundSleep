@@ -408,7 +408,13 @@ class PlaybackController(
 
     fun addTime(minutes: Int) {
         timerChosen = true
-        cancelWake()
+        _state.value.wakeAt?.let { wake ->
+            // in the morning "+15 min" means: let me sleep a little longer
+            val later = maxOf(wake, System.currentTimeMillis() + WAKE_LEAD_MS) + minutes * 60_000L
+            _state.update { it.copy(wakeAt = later) }
+            applyMix(_state.value.mix, persist = false)
+            return
+        }
         val remaining = currentRemaining() ?: 0L
         startTimer(remaining + minutes * 60_000L)
     }

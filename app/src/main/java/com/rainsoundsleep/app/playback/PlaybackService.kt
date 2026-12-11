@@ -63,7 +63,7 @@ class PlaybackService : Service() {
         scope.launch {
             // update the notification when something visible changes (timer text per minute)
             controller.state.map { s ->
-                Triple(s.isPlaying, s.mix.name, s.timerRemainingMs?.let { (it + 59_999) / 60_000 })
+                listOf(s.isPlaying, s.mix.name, s.timerRemainingMs?.let { (it + 59_999) / 60_000 }, s.wakeAt)
             }.distinctUntilChanged().collect { updateNotification() }
         }
     }
@@ -147,7 +147,8 @@ class PlaybackService : Service() {
 
     private fun buildNotification(): Notification {
         val s = controller.state.value
-        val timerText = s.timerRemainingMs?.let { ms ->
+        val wake = s.wakeAt?.let { com.rainsoundsleep.app.ui.clockOf(it) }
+        val timerText = if (wake != null) "Sanft wecken um $wake Uhr" else s.timerRemainingMs?.let { ms ->
             val min = ((ms + 59_999) / 60_000).toInt()
             if (s.isPlaying) "Schlaf-Timer: noch $min min" else "Pausiert · Timer: noch $min min"
         } ?: if (s.isPlaying) "Kein Timer – läuft, bis du stoppst" else "Pausiert"
@@ -189,7 +190,7 @@ class PlaybackService : Service() {
                 if (s.isPlaying) R.drawable.ic_pause else R.drawable.ic_play,
                 if (s.isPlaying) "Pause" else "Weiter", action(ACTION_TOGGLE, 1)
             )
-            .addAction(R.drawable.ic_timer_add, "+15 min", action(ACTION_ADD_15, 2))
+            .addAction(R.drawable.ic_timer_add, if (wake != null) "Schlummern" else "+15 min", action(ACTION_ADD_15, 2))
             .addAction(R.drawable.ic_close, "Beenden", action(ACTION_STOP, 3))
             .setStyle(
                 androidx.media.app.NotificationCompat.MediaStyle()

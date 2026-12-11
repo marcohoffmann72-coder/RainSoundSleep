@@ -18,7 +18,7 @@ data class Mix(
     val description: String = "",
     /** Tone −1 bright … +1 warm. */
     val warmth: Float = 0f,
-    /** Anxiety-friendly: no thunder, softened transients. */
+    /** Anxiety-friendly: softened transients and peaks (gentle presets come without thunder). */
     val gentle: Boolean = false,
     /** Quieter and darker towards the end of the sleep timer. */
     val windDown: Boolean = false,
