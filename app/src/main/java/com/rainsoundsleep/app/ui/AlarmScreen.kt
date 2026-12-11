@@ -40,6 +40,7 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Alarm
 import androidx.compose.material.icons.rounded.Bedtime
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Snooze
 import androidx.compose.material.icons.rounded.Stop
@@ -350,7 +351,10 @@ private fun BedtimeCard(settings: Settings, nextAlarm: Long?, vm: MainViewModel,
 
 // ------------------------------------------------------------------ permissions
 
-private data class Hint(val title: String, val text: String, val button: String, val intent: () -> Intent)
+/** confirmKey: Android cannot report this setting, so the user confirms it once and the card goes away. */
+private data class Hint(val title: String, val text: String, val button: String, val confirmKey: String? = null, val intent: () -> Intent)
+
+private fun hintPrefs(context: Context) = context.getSharedPreferences("alarm_hints", Context.MODE_PRIVATE)
 
 private fun hints(context: Context): List<Hint> {
     val list = ArrayList<Hint>()
@@ -387,12 +391,13 @@ private fun hints(context: Context): List<Hint> {
             "Xiaomi: Autostart erlauben",
             "Auf Xiaomi-Handys muss „Autostart“ für RainSoundSleep an sein, sonst klingelt der Wecker nach einem Neustart nicht. " +
                 "Außerdem unter Akku: „Keine Einschränkungen“ wählen.",
-            "Öffnen",
+            "Öffnen", confirmKey = "xiaomi_autostart",
         ) {
             Intent().setComponent(ComponentName("com.miui.securitycenter", "com.miui.permcenter.autostart.AutoStartManagementActivity"))
         }
     }
-    return list
+    val prefs = hintPrefs(context)
+    return list.filter { it.confirmKey == null || !prefs.getBoolean(it.confirmKey, false) }
 }
 
 @Composable
@@ -415,6 +420,7 @@ private fun PermissionHints(modifier: Modifier) {
                     Text(h.title, style = MaterialTheme.typography.titleMedium)
                     Text(h.text, style = MaterialTheme.typography.bodyMedium, color = Rain.TextDim)
                 }
+                Column(horizontalAlignment = Alignment.End) {
                 TextButton(onClick = {
                     try {
                         context.startActivity(h.intent().addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
@@ -425,10 +431,25 @@ private fun PermissionHints(modifier: Modifier) {
                         )
                     }
                 }) { Text(h.button) }
+                if (h.confirmKey != null) {
+                    TextButton(onClick = {
+                        hintPrefs(context).edit().putBoolean(h.confirmKey, true).apply()
+                        list = hints(context)
+                    }) { Text("Erledigt", color = Rain.Calm) }
+                }
+                }
             }
         }
     }
-    if (list.isNotEmpty()) Spacer(Modifier.height(10.dp))
+    if (list.isNotEmpty()) {
+        Spacer(Modifier.height(10.dp))
+    } else {
+        Row(modifier.padding(top = 12.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Rounded.CheckCircle, null, tint = Rain.Calm, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+            Text("Wecker zuverlässig eingerichtet", style = MaterialTheme.typography.bodyMedium, color = Rain.Calm)
+        }
+    }
 }
 
 // ------------------------------------------------------------------ editor
