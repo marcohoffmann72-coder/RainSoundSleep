@@ -171,8 +171,10 @@ class AlarmService : Service() {
         _ringing.value = r.copy(dismissed = true)
         if (!r.test) {
             val app = application as RainApp
+            val now = System.currentTimeMillis()
             app.appScope.launch {
                 app.repository.setSnooze(null)
+                app.repository.setLastWake(now) // pre-fills "aufgewacht" in the sleep diary
                 AlarmScheduler.reschedule(applicationContext)
             }
             if (r.alarm.wakeCheck) {

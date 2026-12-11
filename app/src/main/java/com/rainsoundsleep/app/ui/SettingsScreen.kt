@@ -124,6 +124,25 @@ fun SettingsScreen(settings: Settings, vm: MainViewModel, onCredits: () -> Unit,
                         "noch 45 Sekunden offen – dann geht es sofort weiter.",
                     style = MaterialTheme.typography.bodyMedium, color = Rain.TextDim,
                 )
+                val context = androidx.compose.ui.platform.LocalContext.current
+                val app = context.applicationContext as com.rainsoundsleep.app.RainApp
+                var crash by remember { mutableStateOf(app.lastCrash()) }
+                Spacer(Modifier.height(12.dp))
+                Text("Letzter Absturz", style = MaterialTheme.typography.bodyLarge)
+                val c = crash
+                if (c == null) {
+                    Text("Keiner aufgezeichnet.", style = MaterialTheme.typography.bodyMedium, color = Rain.Calm)
+                } else {
+                    Text(c.lines().take(4).joinToString("\n"), style = MaterialTheme.typography.bodyMedium, color = Rain.TextDim, maxLines = 6)
+                    Row {
+                        TextButton(onClick = {
+                            val cm = context.getSystemService(android.content.ClipboardManager::class.java)
+                            cm.setPrimaryClip(android.content.ClipData.newPlainText("RainSoundSleep Absturz", c))
+                            android.widget.Toast.makeText(context, "Kopiert – gern an den Entwickler schicken", android.widget.Toast.LENGTH_SHORT).show()
+                        }) { Text("Kopieren") }
+                        TextButton(onClick = { app.clearCrash(); crash = null }) { Text("Löschen") }
+                    }
+                }
             }
         }
         item {

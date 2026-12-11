@@ -180,10 +180,10 @@ data class SleepRating(val night: Long, val rating: Int, val mixName: String) {
 }
 
 /** "Sorgen ablegen": a thought written down before sleeping. */
-data class Worry(val id: Long, val text: String, val done: Boolean = false) {
+data class Worry(val id: Long, val text: String, val done: Boolean = false, val step: String = "") {
     companion object {
         fun listToJson(l: List<Worry>): String = JSONArray().apply {
-            l.forEach { put(JSONObject().put("i", it.id).put("t", it.text).put("d", it.done)) }
+            l.forEach { put(JSONObject().put("i", it.id).put("t", it.text).put("d", it.done).put("s", it.step)) }
         }.toString()
 
         fun listFromJson(s: String?): List<Worry> {
@@ -192,7 +192,7 @@ data class Worry(val id: Long, val text: String, val done: Boolean = false) {
                 val a = JSONArray(s)
                 List(a.length()) {
                     val o = a.getJSONObject(it)
-                    Worry(o.getLong("i"), o.getString("t"), o.optBoolean("d"))
+                    Worry(o.getLong("i"), o.getString("t"), o.optBoolean("d"), o.optString("s"))
                 }
             } catch (_: Exception) {
                 emptyList()

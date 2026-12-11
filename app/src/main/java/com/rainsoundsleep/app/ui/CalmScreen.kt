@@ -141,6 +141,25 @@ data class Fact(val title: String, val text: String, val source: String)
 
 private val facts = listOf(
     Fact(
+        "Die wirksamste Hilfe bei Schlafstörungen",
+        "Die kognitive Verhaltenstherapie bei Insomnie (KVT-I) ist laut deutscher, europäischer und amerikanischer Leitlinie " +
+            "die Behandlung der ersten Wahl – noch vor Schlafmitteln, und mit dauerhafter Wirkung. Ihre Bausteine findest du in " +
+            "dieser App: Schlaftagebuch, Schlaffenster, feste Aufstehzeit, „Wach im Bett?“, Entspannung und Umgang mit Grübeln.",
+        "Riemann et al., J. Sleep Res. 2023 · Edinger et al., J. Clin. Sleep Med. 2021",
+    ),
+    Fact(
+        "Das Bett ist zum Schlafen da",
+        "Wer lange wach im Bett liegt, verknüpft das Bett mit Grübeln und Anspannung. Die „Stimuluskontrolle“ dreht das um: nur " +
+            "müde ins Bett, nach etwa 20 Minuten Wachliegen kurz aufstehen, jeden Morgen zur selben Zeit raus, tagsüber kein Nickerchen.",
+        "Bootzin 1972 · AASM-Leitlinie 2021",
+    ),
+    Fact(
+        "Sorgen mit Plan",
+        "Sorgen am Abend aufschreiben – mit einem kleinen nächsten Schritt – senkte in Studien das Grübeln vor dem Schlafen. " +
+            "Wer vor dem Zubettgehen eine To-do-Liste für morgen schrieb, schlief im Schlaflabor im Schnitt etwa 9 Minuten schneller ein.",
+        "Carney & Waters, Behav. Sleep Med. 2006 · Scullin et al., J. Exp. Psychol. 2018",
+    ),
+    Fact(
         "Warum gerade Regen?",
         "Regen ist ein gleichmäßiges, breitbandiges Rauschen ohne Melodie und ohne Bedeutung. Das Gehirn stuft es als „sicher“ ein " +
             "und muss nicht hinhören. In einer Studie verschoben Naturklänge die Aufmerksamkeit von innen nach außen und erhöhten " +
@@ -189,7 +208,10 @@ private val facts = listOf(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun CalmScreen(player: PlayerState, worries: List<Worry>, vm: MainViewModel) {
+fun CalmScreen(
+    player: PlayerState, worries: List<Worry>, vm: MainViewModel,
+    onGuided: (String) -> Unit = {}, onDiary: () -> Unit = {}, onNightHelp: () -> Unit = {},
+) {
     var pattern by rememberSaveable { mutableIntStateOf(1) }
     var minutes by rememberSaveable { mutableIntStateOf(5) }
     val pad = Modifier.padding(horizontal = 20.dp)
@@ -277,6 +299,58 @@ fun CalmScreen(player: PlayerState, worries: List<Worry>, vm: MainViewModel) {
             }
         }
 
+        // ---------------- guided exercises
+        item { SectionTitle("Übungen", pad) }
+        items(GuidedLibrary.all) { g ->
+            Surface(
+                onClick = { onGuided(g.id) }, shape = CardShape, color = Rain.Card,
+                border = BorderStroke(1.dp, Rain.Line), modifier = pad.padding(bottom = 10.dp),
+            ) {
+                Column(Modifier.fillMaxWidth().padding(16.dp)) {
+                    Text(g.name, style = MaterialTheme.typography.titleMedium)
+                    Text(g.subtitle, style = MaterialTheme.typography.bodyMedium, color = Rain.Calm)
+                    Spacer(Modifier.height(4.dp))
+                    Text(g.evidence, style = MaterialTheme.typography.bodyMedium, color = Rain.TextDim)
+                }
+            }
+        }
+        item {
+            Surface(
+                onClick = onNightHelp, shape = CardShape, color = Color(0xFF0C111C),
+                border = BorderStroke(1.dp, Rain.Line), modifier = pad.padding(bottom = 10.dp),
+            ) {
+                Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Rounded.NightsStay, null, tint = Rain.DropSoft)
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text("Wach im Bett?", style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            "Was hilft, wenn der Schlaf nicht kommt – nach den Regeln der Schlaftherapie.",
+                            style = MaterialTheme.typography.bodyMedium, color = Rain.TextDim,
+                        )
+                    }
+                }
+            }
+        }
+        item {
+            Surface(
+                onClick = onDiary, shape = CardShape, color = Color(0xFF13213B),
+                border = BorderStroke(1.dp, Rain.Drop.copy(alpha = 0.4f)), modifier = pad,
+            ) {
+                Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Rounded.Bedtime, null, tint = Rain.DropSoft)
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text("Schlaftagebuch & Schlaffenster", style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            "Deine Nächte erfassen, Muster erkennen, als PDF zum Arzt mitnehmen.",
+                            style = MaterialTheme.typography.bodyMedium, color = Rain.TextDim,
+                        )
+                    }
+                }
+            }
+        }
+
         // ---------------- programs
         item { SectionTitle("Programme", pad) }
         items(programs) { p -> ProgramCard(p, player, vm, pad) }
@@ -345,6 +419,7 @@ private fun ProgramCard(p: Program, player: PlayerState, vm: MainViewModel, modi
 @Composable
 private fun WorryCard(worries: List<Worry>, vm: MainViewModel, modifier: Modifier) {
     var text by rememberSaveable { mutableStateOf("") }
+    var step by rememberSaveable { mutableStateOf("") }
     Surface(shape = CardShape, color = Rain.Card, border = BorderStroke(1.dp, Rain.Line), modifier = modifier) {
         Column(Modifier.fillMaxWidth().padding(16.dp)) {
             Text(
@@ -353,7 +428,7 @@ private fun WorryCard(worries: List<Worry>, vm: MainViewModel, modifier: Modifie
                 style = MaterialTheme.typography.bodyMedium, color = Rain.TextDim,
             )
             Spacer(Modifier.height(10.dp))
-            val send = { vm.addWorry(text); text = "" }
+            val send = { vm.addWorry(text, step); text = ""; step = "" }
             OutlinedTextField(
                 value = text, onValueChange = { text = it.take(200) },
                 modifier = Modifier.fillMaxWidth(),
@@ -366,6 +441,18 @@ private fun WorryCard(worries: List<Worry>, vm: MainViewModel, modifier: Modifie
                 colors = OutlinedTextFieldDefaults.colors(unfocusedBorderColor = Rain.Line),
                 maxLines = 3,
             )
+            if (text.isNotBlank()) {
+                OutlinedTextField(
+                    value = step, onValueChange = { step = it.take(200) },
+                    modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+                    label = { Text("Kleinster nächster Schritt (optional)") },
+                    placeholder = { Text("z. B. Um 9 Uhr die Nummer raussuchen") },
+                    keyboardOptions = KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { send() }),
+                    colors = OutlinedTextFieldDefaults.colors(unfocusedBorderColor = Rain.Line),
+                    maxLines = 2,
+                )
+            }
             worries.forEach { w ->
                 Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                     IconButton(onClick = { vm.toggleWorry(w) }) {
@@ -374,11 +461,16 @@ private fun WorryCard(worries: List<Worry>, vm: MainViewModel, modifier: Modifie
                             tint = if (w.done) Rain.Calm else Rain.TextDim,
                         )
                     }
-                    Text(
-                        w.text, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge,
-                        color = if (w.done) Rain.TextDim else Rain.Text,
-                        textDecoration = if (w.done) TextDecoration.LineThrough else null,
-                    )
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            w.text, style = MaterialTheme.typography.bodyLarge,
+                            color = if (w.done) Rain.TextDim else Rain.Text,
+                            textDecoration = if (w.done) TextDecoration.LineThrough else null,
+                        )
+                        if (w.step.isNotBlank()) {
+                            Text("→ " + w.step, style = MaterialTheme.typography.bodyMedium, color = Rain.Calm.copy(alpha = if (w.done) 0.5f else 1f))
+                        }
+                    }
                     IconButton(onClick = { vm.deleteWorry(w) }) { Icon(Icons.Rounded.Close, "Löschen", tint = Rain.TextDim) }
                 }
             }

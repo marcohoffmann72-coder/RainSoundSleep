@@ -90,19 +90,28 @@ fun MainScreen(vm: MainViewModel) {
     val alarms by vm.alarms.collectAsState()
     val snooze by vm.snooze.collectAsState()
     val requested by vm.requestedTab.collectAsState()
+    val diary by vm.diary.collectAsState()
 
     var tab by rememberSaveable { mutableStateOf(Tab.HOME) }
     var sleepMode by rememberSaveable { mutableStateOf(false) }
     var credits by rememberSaveable { mutableStateOf(false) }
     var timerSheet by rememberSaveable { mutableStateOf(false) }
     var favoritesOpen by rememberSaveable { mutableStateOf(false) }
+    var diaryOpen by rememberSaveable { mutableStateOf(false) }
+    var guided by rememberSaveable { mutableStateOf<String?>(null) }
+    var nightHelp by rememberSaveable { mutableStateOf(false) }
 
     // opened from the alarm notification / the system clock's "next alarm" entry
     LaunchedEffect(requested) {
-        if (requested == "alarm") {
-            tab = Tab.ALARM; favoritesOpen = false; sleepMode = false
-            vm.requestedTab.value = null
+        when (requested) {
+            "alarm" -> {
+                tab = Tab.ALARM; favoritesOpen = false; sleepMode = false; diaryOpen = false
+            }
+            "diary" -> {
+                favoritesOpen = false; sleepMode = false; diaryOpen = true
+            }
         }
+        if (requested != null) vm.requestedTab.value = null
     }
 
     // Android 13+: ask once for the notification (needed for the controls while the screen is off)
@@ -118,8 +127,37 @@ fun MainScreen(vm: MainViewModel) {
         BreathingScreen(player, settings.breathHaptics, vm)
         return
     }
+    guided?.let { id ->
+        val g = GuidedLibrary.byId(id)
+        if (g != null) {
+            GuidedScreen(
+                g, player, settings.breathHaptics, vm,
+                onSleepMode = { guided = null; nightHelp = false; if (!player.isPlaying) vm.toggle(); sleepMode = true },
+                onClose = { guided = null },
+            )
+            return
+        }
+    }
+    if (nightHelp) {
+        NightHelpScreen(
+            onGuided = { guided = it },
+            onBreath = { nightHelp = false; vm.startBreathing(com.rainsoundsleep.app.playback.BreathPattern.all[2], 5) },
+            onClose = { nightHelp = false },
+        )
+        return
+    }
     if (sleepMode) {
-        SleepScreen(player, settings, vm, onExit = { sleepMode = false })
+        SleepScreen(player, settings, vm, onExit = { sleepMode = false }, onNightHelp = { nightHelp = true })
+        return
+    }
+    if (diaryOpen) {
+        Box(Modifier.fillMaxSize().background(Rain.background)) {
+            val wake = AlarmScheduler.nextAlarm(alarms, System.currentTimeMillis())?.second?.let {
+                val t = java.time.Instant.ofEpochMilli(it).atZone(java.time.ZoneId.systemDefault())
+                com.rainsoundsleep.app.data.DiaryEntry.relMin(t.hour, t.minute)
+            }
+            Box(Modifier.navigationBarsPadding()) { DiaryScreen(diary, wake, vm, onBack = { diaryOpen = false }) }
+        }
         return
     }
     if (credits) {
@@ -165,8 +203,13 @@ fun MainScreen(vm: MainViewModel) {
                         nextAlarm = AlarmScheduler.nextAlarm(alarms, System.currentTimeMillis())?.second,
                         onOpenAlarm = { tab = Tab.ALARM },
                         onOpenFavorites = { favoritesOpen = true },
+                        diary = diary,
+                        onOpenDiary = { diaryOpen = true },
                     )
-                    Tab.CALM -> CalmScreen(player, worries, vm)
+                    Tab.CALM -> CalmScreen(
+                        player, worries, vm,
+                        onGuided = { guided = it }, onDiary = { diaryOpen = true }, onNightHelp = { nightHelp = true },
+                    )
                     Tab.MIXER -> MixerScreen(player, settings.masterVolume, vm)
                     Tab.ALARM -> AlarmScreen(alarms, snooze, settings, vm)
                     Tab.SETTINGS -> SettingsScreen(settings, vm, onCredits = { credits = true }, onFavorites = { favoritesOpen = true })
@@ -264,6 +307,7 @@ private val credits = listOf(
         "Sanfter Regen, Starkregen, Zelt, Regenschirm, Wald, Kaminfeuer, Nahe Donner 1–3",
         "Klangsammlung des Open-Source-Projekts Moodist (github.com/remvze/moodist)", "Pixabay / Freesound", "Pixabay-Lizenz bzw. CC0",
     ),
+    Credit("Fragen im Schlaftagebuch", "Nach dem Consensus Sleep Diary (Carney et al., SLEEP 2012)", "—", "—"),
     Credit("Klangschalen (Wecker & Mixer)", "In Echtzeit synthetisiert: verstimmte Teiltonpaare mit natürlichem Ausklingen", "RainSoundSleep", "—"),
     Credit("Endlos-Regen, Regenrinne, Tiefes & Rosa Rauschen, fernes Grollen", "In Echtzeit synthetisiert", "RainSoundSleep", "—"),
 )

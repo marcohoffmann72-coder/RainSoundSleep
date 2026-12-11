@@ -58,7 +58,7 @@ import kotlin.random.Random
  * slowly wanders around (no burn-in). A tap shows the controls for a few seconds.
  */
 @Composable
-fun SleepScreen(player: PlayerState, settings: Settings, vm: MainViewModel, onExit: () -> Unit) {
+fun SleepScreen(player: PlayerState, settings: Settings, vm: MainViewModel, onExit: () -> Unit, onNightHelp: () -> Unit = {}) {
     val activity = LocalContext.current as Activity
     DisposableEffect(settings.sleepDim) {
         val window = activity.window
@@ -140,7 +140,10 @@ fun SleepScreen(player: PlayerState, settings: Settings, vm: MainViewModel, onEx
                     color = Color(0xFF6A7488), style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.padding(horizontal = 32.dp),
                 )
-                Spacer(Modifier.height(16.dp))
+                androidx.compose.material3.TextButton(onClick = onNightHelp) {
+                    Text("Wach im Bett? Das hilft", color = Color(0xFF7D8AA6))
+                }
+                Spacer(Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
                     val c = androidx.compose.material3.IconButtonDefaults.filledTonalIconButtonColors(
                         containerColor = Color(0xFF141C2B), contentColor = Color(0xFF8A9AB8)

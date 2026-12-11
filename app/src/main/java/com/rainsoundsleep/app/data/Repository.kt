@@ -22,10 +22,39 @@ class Repository(private val context: Context) {
         val worries = stringPreferencesKey("worries")
         val alarms = stringPreferencesKey("alarms")
         val snooze = stringPreferencesKey("snooze")
+        val diary = stringPreferencesKey("diary")
+        val lastWake = stringPreferencesKey("last_wake")
     }
 
-    val alarms: Flow<List<Alarm>> = context.store.data.map { Alarm.listFromJson(it[K.alarms]) }.distinctUntilChanged()
-    val snooze: Flow<Snooze?> = context.store.data.map { Snooze.fromJson(it[K.snooze]) }.distinctUntilChanged()
+    /**
+     * Each flow first picks its own raw string and drops unchanged values *before* parsing, so an edit
+     * of one key no longer re-parses every list in the store (sessions, diary, ...).
+     */
+    private fun <T> key(k: Preferences.Key<String>, parse: (String?) -> T): Flow<T> =
+        context.store.data.map { it[k] }.distinctUntilChanged().map { parse(it) }
+
+    val diary: Flow<List<DiaryEntry>> = key(K.diary) { DiaryEntry.listFromJson(it) }
+
+    suspend fun saveDiary(e: DiaryEntry) {
+        context.store.edit {
+            val list = DiaryEntry.listFromJson(it[K.diary]).filterNot { x -> x.night == e.night } + e
+            it[K.diary] = DiaryEntry.listToJson(list.sortedBy { x -> x.night }.takeLast(1000))
+        }
+    }
+
+    suspend fun deleteDiary(night: Long) {
+        context.store.edit { it[K.diary] = DiaryEntry.listToJson(DiaryEntry.listFromJson(it[K.diary]).filterNot { x -> x.night == night }) }
+    }
+
+    /** When the alarm was last switched off (for the diary's "aufgewacht"). */
+    val lastWake: Flow<Long?> = key(K.lastWake) { it?.toLongOrNull() }
+
+    suspend fun setLastWake(at: Long) {
+        context.store.edit { it[K.lastWake] = at.toString() }
+    }
+
+    val alarms: Flow<List<Alarm>> = key(K.alarms) { Alarm.listFromJson(it) }
+    val snooze: Flow<Snooze?> = key(K.snooze) { Snooze.fromJson(it) }
 
     suspend fun updateAlarms(transform: (List<Alarm>) -> List<Alarm>) {
         context.store.edit { it[K.alarms] = Alarm.listToJson(transform(Alarm.listFromJson(it[K.alarms]))) }
@@ -35,8 +64,8 @@ class Repository(private val context: Context) {
         context.store.edit { if (s == null) it.remove(K.snooze) else it[K.snooze] = s.toJson() }
     }
 
-    val ratings: Flow<List<SleepRating>> = context.store.data.map { SleepRating.listFromJson(it[K.ratings]) }.distinctUntilChanged()
-    val worries: Flow<List<Worry>> = context.store.data.map { Worry.listFromJson(it[K.worries]) }.distinctUntilChanged()
+    val ratings: Flow<List<SleepRating>> = key(K.ratings) { SleepRating.listFromJson(it) }
+    val worries: Flow<List<Worry>> = key(K.worries) { Worry.listFromJson(it) }
 
     suspend fun addRating(r: SleepRating) {
         context.store.edit {
@@ -49,12 +78,10 @@ class Repository(private val context: Context) {
         context.store.edit { it[K.worries] = Worry.listToJson(transform(Worry.listFromJson(it[K.worries]))) }
     }
 
-    val favorites: Flow<List<Mix>> = context.store.data.map { Mix.listFromJson(it[K.favorites]) }.distinctUntilChanged()
-    val settings: Flow<Settings> = context.store.data.map { Settings.fromJson(it[K.settings]) }.distinctUntilChanged()
-    val sessions: Flow<List<Session>> = context.store.data.map { Session.listFromJson(it[K.sessions]) }.distinctUntilChanged()
-    val currentMix: Flow<Mix?> = context.store.data.map { p ->
-        p[K.current]?.let { runCatching { Mix.fromJson(org.json.JSONObject(it)) }.getOrNull() }
-    }.distinctUntilChanged()
+    val favorites: Flow<List<Mix>> = key(K.favorites) { Mix.listFromJson(it) }
+    val settings: Flow<Settings> = key(K.settings) { Settings.fromJson(it) }
+    val sessions: Flow<List<Session>> = key(K.sessions) { Session.listFromJson(it) }
+    val currentMix: Flow<Mix?> = key(K.current) { s -> s?.let { runCatching { Mix.fromJson(org.json.JSONObject(it)) }.getOrNull() } }
 
     suspend fun setFavorites(list: List<Mix>) {
         context.store.edit { it[K.favorites] = Mix.listToJson(list) }

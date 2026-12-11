@@ -91,6 +91,8 @@ fun DashboardScreen(
     nextAlarm: Long?,
     onOpenAlarm: () -> Unit,
     onOpenFavorites: () -> Unit,
+    diary: List<com.rainsoundsleep.app.data.DiaryEntry> = emptyList(),
+    onOpenDiary: () -> Unit = {},
 ) {
     val pad = Modifier.padding(horizontal = 20.dp)
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
@@ -134,8 +136,39 @@ fun DashboardScreen(
             }
         }
         item { SectionTitle("Deine Nächte", pad) }
+        item { DiaryTeaser(diary, pad, onOpenDiary) }
         item { StatsCard(stats, ratings, pad) }
         item { TipCard(pad) }
+    }
+}
+
+@Composable
+private fun DiaryTeaser(diary: List<com.rainsoundsleep.app.data.DiaryEntry>, modifier: Modifier, onOpen: () -> Unit) {
+    val night = com.rainsoundsleep.app.data.DiaryEntry.defaultNight()
+    val last = diary.maxByOrNull { it.night }
+    val missing = diary.none { it.night == night }
+    Surface(
+        onClick = onOpen, shape = CardShape,
+        color = if (missing) Color(0xFF16243F) else Rain.Card,
+        border = BorderStroke(1.dp, if (missing) Rain.Drop.copy(alpha = 0.4f) else Rain.Line),
+        modifier = modifier.padding(bottom = 12.dp),
+    ) {
+        Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Rounded.Bedtime, null, tint = Rain.DropSoft)
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(if (missing) "Schlaftagebuch: letzte Nacht eintragen" else "Schlaftagebuch", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    when {
+                        last == null -> "1 Minute am Morgen – Muster erkennen, Schlaffenster finden, PDF für den Arzt."
+                        else -> "Zuletzt: ${com.rainsoundsleep.app.data.durationText(last.tstMin)} Schlaf · " +
+                            "${(last.efficiency * 100).toInt()} % Effizienz"
+                    },
+                    style = MaterialTheme.typography.bodyMedium, color = Rain.TextDim,
+                )
+            }
+            Text(if (missing) "Eintragen" else "Öffnen", color = Rain.DropSoft, style = MaterialTheme.typography.labelLarge)
+        }
     }
 }
 

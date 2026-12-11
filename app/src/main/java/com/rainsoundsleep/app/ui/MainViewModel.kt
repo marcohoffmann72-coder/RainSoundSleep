@@ -40,6 +40,77 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
     val lightning = controller.lightning
 
+    // ------------------------------------------------------------------ sleep diary
+    val diary: StateFlow<List<com.rainsoundsleep.app.data.DiaryEntry>> =
+        repo.diary.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    private val sessions = repo.sessions.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    private val lastWake = repo.lastWake.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    /** The entry for [night]: the saved one, or a draft pre-filled from the rain sessions, the alarm and the last entries. */
+    fun diaryDraft(night: Long): com.rainsoundsleep.app.data.DiaryEntry {
+        diary.value.firstOrNull { it.night == night }?.let { return it }
+        val E = com.rainsoundsleep.app.data.DiaryEntry
+        val prev = diary.value.filter { it.night < night }.maxByOrNull { it.night }
+        var d = (prev ?: E(night)).copy(
+            night = night, quality = 0, rested = 0, tension = 0, napMin = 0, tags = 0, mix = "", gratitude = "", note = "",
+        )
+        // rain of that night: started between 18:00 and 06:00
+        val from = E.epochOf(night, 18 * 60)
+        val to = E.epochOf(night, 30 * 60)
+        val rain = sessions.value.filter { it.start in from..to }
+        if (rain.isNotEmpty()) {
+            val first = E.relOf(night, rain.minOf { it.start })
+            d = d.copy(lightsOutMin = first, bedMin = minOf(d.bedMin, first), mix = rain.maxBy { it.minutes }.mixName)
+        }
+        // the alarm that was switched off that morning
+        lastWake.value?.let { at ->
+            val rel = E.relOf(night, at)
+            if (rel in (27 * 60)..(37 * 60)) {
+                val gap = (d.outOfBedMin - d.finalWakeMin).coerceIn(0, 60)
+                d = d.copy(finalWakeMin = rel, outOfBedMin = rel + gap)
+            }
+        }
+        ratings.value.firstOrNull { it.night == night }?.let { d = d.copy(quality = it.rating) }
+        return d
+    }
+
+    fun saveDiary(e: com.rainsoundsleep.app.data.DiaryEntry) = viewModelScope.launch {
+        repo.saveDiary(e)
+        // the morning rating and the diary are one thing: keep the mix insights in step
+        if (e.quality > 0) repo.addRating(SleepRating(e.night, e.quality, e.mix))
+    }
+
+    fun deleteDiary(night: Long) = viewModelScope.launch { repo.deleteDiary(night) }
+
+    /** Builds the PDF off the main thread and returns the share intent (null on failure). */
+    suspend fun diaryShareIntent(entries: List<com.rainsoundsleep.app.data.DiaryEntry>): android.content.Intent? =
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching { com.rainsoundsleep.app.export.DiaryPdf.shareIntent(getApplication(), entries) }
+                .onFailure { android.util.Log.e("Diary", "pdf export failed", it) }.getOrNull()
+        }
+
+    /** Writes the PDF to a document the user picked; true on success. */
+    suspend fun writeDiaryPdf(uri: android.net.Uri, entries: List<com.rainsoundsleep.app.data.DiaryEntry>): Boolean =
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching {
+                getApplication<Application>().contentResolver.openOutputStream(uri)!!.use {
+                    com.rainsoundsleep.app.export.DiaryPdf.write(entries, it)
+                }
+            }.onFailure { android.util.Log.e("Diary", "pdf save failed", it) }.isSuccess
+        }
+
+    /** Takes the "Schlaffenster" over: a daily alarm at the wake time and the bedtime reminder. */
+    fun applySleepWindow(w: com.rainsoundsleep.app.data.SleepWindow) = viewModelScope.launch {
+        val h = (w.wakeRel / 60) % 24
+        val m = w.wakeRel % 60
+        val existing = alarms.value.firstOrNull { it.label == "Schlaffenster" }
+        val a = (existing ?: newAlarm()).copy(hour = h, minute = m, days = 0b1111111, enabled = true, label = "Schlaffenster", skipUntil = 0)
+        repo.updateAlarms { l -> if (l.any { it.id == a.id }) l.map { if (it.id == a.id) a else it } else l + a }
+        // reminder = wake - (goal + 15 min falling asleep) - 30 min, so goal = window - 15 min
+        repo.updateSettings { it.copy(bedtimeReminder = true, sleepGoalMin = (w.tibMin - 15).coerceIn(300, 600)) }
+        AlarmScheduler.reschedule(getApplication<Application>())
+    }
+
     // ------------------------------------------------------------------ alarm clock
     val alarms: StateFlow<List<Alarm>> = repo.alarms.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     val snooze: StateFlow<Snooze?> = repo.snooze.stateIn(viewModelScope, SharingStarted.Eagerly, null)
@@ -101,8 +172,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         repo.addRating(SleepRating(SleepJournal.nightKey(System.currentTimeMillis()), rating, mixName))
     }
 
-    fun addWorry(text: String) = viewModelScope.launch {
-        if (text.isNotBlank()) repo.updateWorries { it + Worry(System.currentTimeMillis(), text.trim().take(200)) }
+    fun addWorry(text: String, step: String = "") = viewModelScope.launch {
+        if (text.isNotBlank()) repo.updateWorries { it + Worry(System.currentTimeMillis(), text.trim().take(200), step = step.trim().take(200)) }
+    }
+
+    fun setWorryStep(w: Worry, step: String) = viewModelScope.launch {
+        repo.updateWorries { l -> l.map { if (it.id == w.id) it.copy(step = step.trim().take(200)) else it } }
     }
 
     fun toggleWorry(w: Worry) = viewModelScope.launch {

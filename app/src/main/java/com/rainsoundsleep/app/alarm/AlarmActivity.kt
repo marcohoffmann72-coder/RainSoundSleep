@@ -366,6 +366,14 @@ private fun Morning(r: AlarmService.Ringing, onClose: () -> Unit) {
             } else {
                 Text("Danke! Im Schlaftagebuch gespeichert.", color = Color.White)
             }
+            TextButton(onClick = {
+                context.startActivity(
+                    android.content.Intent(context, com.rainsoundsleep.app.MainActivity::class.java)
+                        .putExtra("tab", "diary")
+                        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                )
+                onClose()
+            }) { Text("Ausführliches Tagebuch ausfüllen", color = Color(0xFFBFD6FF)) }
         }
         Spacer(Modifier.height(12.dp))
         TextButton(onClick = onClose) { Text("Schließen", color = Color.White) }

@@ -20,8 +20,11 @@ import java.util.concurrent.Executors
 class PcmStore(private val context: Context) {
     private val cache = ConcurrentHashMap<String, PcmData>()
     private val waiters = ConcurrentHashMap<String, MutableList<(PcmData) -> Unit>>()
-    private val layerExec = Executors.newCachedThreadPool { r -> Thread(r, "pcm-decoder").apply { priority = Thread.NORM_PRIORITY + 1 } }
-    private val thunderExec = Executors.newSingleThreadExecutor { r -> Thread(r, "pcm-thunder").apply { priority = Thread.MIN_PRIORITY + 1 } }
+    private val layerExec = Executors.newCachedThreadPool { r -> Thread(r, "pcm-decoder").apply { priority = Thread.NORM_PRIORITY + 1; isDaemon = true } }
+    // one decoder for thunder; its thread ends after 30 s idle, so short-lived engines (alarm, preview) leave nothing behind
+    private val thunderExec = java.util.concurrent.ThreadPoolExecutor(
+        1, 1, 30, java.util.concurrent.TimeUnit.SECONDS, java.util.concurrent.LinkedBlockingQueue(),
+    ) { r -> Thread(r, "pcm-thunder").apply { priority = Thread.MIN_PRIORITY + 1; isDaemon = true } }.apply { allowCoreThreadTimeOut(true) }
 
     /** Fully decoded data (thunder clips need the whole clip). */
     fun getIfReady(asset: String): PcmData? = cache[asset]?.takeIf { it.complete }

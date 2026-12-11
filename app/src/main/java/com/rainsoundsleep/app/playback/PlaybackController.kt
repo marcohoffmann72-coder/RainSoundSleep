@@ -461,7 +461,8 @@ class PlaybackController(
         stormTick(_state.value)
         val st = _state.value
         val end = timerEndAt
-        val sessionMin = (sessionMs + (playingSince?.let { SystemClock.elapsedRealtime() - it } ?: 0L)) / 60000f
+        // whole minutes only: the state (and with it every screen) then changes once a minute without a timer, not every second
+        val sessionMin = ((sessionMs + (playingSince?.let { SystemClock.elapsedRealtime() - it } ?: 0L)) / 60000L).toFloat()
         if (end != null && st.isPlaying) {
             val remaining = end - SystemClock.elapsedRealtime()
             val fadeMs = settings.fadeOutSec * 1000L
