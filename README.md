@@ -55,6 +55,18 @@ Updates lassen sich direkt über die vorhandene Version installieren (fester Sig
 - Morgenbildschirm mit Datum, Tipp und Schlafbewertung
 - Läuft über `setAlarmClock` (exakt, auch im Doze), übersteht Neustart und Zeitumstellung; Hinweise zu Akku-Optimierung, Vollbild-Erlaubnis und Xiaomi-Autostart
 
+## Schlaftagebuch & Schlaftherapie-Werkzeuge
+
+- **Schlaftagebuch** nach dem *Consensus Sleep Diary* (Carney et al. 2012): Zubettgehen, Licht aus, Einschlafdauer,
+  Aufwachen (Anzahl/Dauer), Aufwachen, Aufstehen, Qualität, Erholung, Anspannung, Nickerchen, Einflüsse
+  (Koffein, Alkohol, Sport, Bildschirm, Stress …), „Drei gute Dinge“, Notiz. Vorausgefüllt aus Regen-Sitzungen,
+  Wecker und Morgenbewertung.
+- Auswertung: Schlafdauer, Zeit im Bett, **Schlafeffizienz**, Regelmäßigkeit, Schlafbalken, Einflüsse und Regen-Vergleich.
+- **Schlaffenster** (Schlafkompression nach den Regeln der Schlafrestriktion, nie unter 6 h) mit Wecker + Erinnerung per Tipp.
+- **PDF-Export** (Teilen oder Speichern) mit Zusammenfassung, Schlafbalken, Tabelle und Notizen – für Arzt oder Therapie.
+- Geführte Übungen: **Progressive Muskelentspannung**, **Kognitives Mischen**, **5-4-3-2-1-Erdung**;
+  **„Wach im Bett?“** nach Stimuluskontrolle und paradoxer Intention; Sorgen mit „kleinstem nächsten Schritt“.
+
 ## Entwicklung
 - `tools/build_sounds.py <rohdaten> app/src/main/assets/sounds` erzeugt die Klangdateien neu.
 - Quellen und Lizenzen: [SOUNDS.md](SOUNDS.md)
