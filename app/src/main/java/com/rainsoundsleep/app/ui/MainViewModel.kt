@@ -51,7 +51,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         diary.value.firstOrNull { it.night == night }?.let { return it }
         val E = com.rainsoundsleep.app.data.DiaryEntry
         val prev = diary.value.filter { it.night < night }.maxByOrNull { it.night }
-        var d = (prev ?: E(night)).copy(
+        var d = (prev ?: com.rainsoundsleep.app.data.DiaryEntry(night)).copy(
             night = night, quality = 0, rested = 0, tension = 0, napMin = 0, tags = 0, mix = "", gratitude = "", note = "",
         )
         // rain of that night: started between 18:00 and 06:00

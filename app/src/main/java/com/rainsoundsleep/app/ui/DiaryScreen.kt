@@ -415,7 +415,7 @@ private fun EntryRow(e: DiaryEntry, modifier: Modifier, onClick: () -> Unit) {
 
 // ------------------------------------------------------------------ export
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 private fun ExportSheet(entries: List<DiaryEntry>, vm: MainViewModel, onDismiss: () -> Unit) {
     val context = LocalContext.current
