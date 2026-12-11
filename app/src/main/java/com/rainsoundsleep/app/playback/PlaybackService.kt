@@ -53,9 +53,9 @@ class PlaybackService : Service() {
         controller.service = this
         session = MediaSessionCompat(this, "RainSoundSleep").apply {
             setCallback(object : MediaSessionCompat.Callback() {
-                override fun onPlay() = controller.play()
-                override fun onPause() = controller.pause()
-                override fun onStop() = controller.stopAll()
+                override fun onPlay() = this@PlaybackService.controller.play()
+                override fun onPause() = this@PlaybackService.controller.pause()
+                override fun onStop() = this@PlaybackService.controller.stopAll()
             })
             setSessionActivity(contentIntent())
             isActive = true
