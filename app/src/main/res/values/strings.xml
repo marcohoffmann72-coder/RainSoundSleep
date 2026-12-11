@@ -7,4 +7,12 @@
     <string name="widget_default">Sanfter Landregen</string>
     <string name="widget_toggle">Regen an oder aus</string>
     <string name="widget_description">Regen mit einem Tipp starten und stoppen</string>
+    <string name="widget_player">Regen-Player</string>
+    <string name="widget_player_desc">Bild der Szene, Play/Pause und Schlaf-Timer</string>
+    <string name="widget_compact">Regen kompakt</string>
+    <string name="widget_compact_desc">Klein: ein Tipp, und es regnet</string>
+    <string name="widget_scenes">Regen-Szenen</string>
+    <string name="widget_scenes_desc">Deine Favoriten und Szenen direkt starten</string>
+    <string name="widget_clock">Uhr &amp; Wecker</string>
+    <string name="widget_clock_desc">Uhrzeit, nächster Wecker, Schlafenszeit und Einschlafen</string>
 </resources>

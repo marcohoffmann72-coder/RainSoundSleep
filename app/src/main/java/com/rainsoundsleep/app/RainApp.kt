@@ -6,6 +6,8 @@ import com.rainsoundsleep.app.playback.PlaybackController
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.launch
 
 class RainApp : Application() {
     /** Keeps the last crash in a small file, shown under Mehr → Diagnose, then lets Android handle it as usual. */
@@ -46,5 +48,11 @@ class RainApp : Application() {
         installCrashRecorder()
         repository = Repository(this)
         controller = PlaybackController(this, repository, appScope)
+        // widgets show favourites, alarms and the bedtime: redraw them when those change
+        appScope.launch {
+            kotlinx.coroutines.flow.combine(repository.favorites, repository.alarms, repository.settings) { f, a, s ->
+                Triple(f.map { it.id + it.name }, a, s.sleepGoalMin)
+            }.distinctUntilChanged().collect { com.rainsoundsleep.app.widget.Widgets.refresh(this@RainApp) }
+        }
     }
 }

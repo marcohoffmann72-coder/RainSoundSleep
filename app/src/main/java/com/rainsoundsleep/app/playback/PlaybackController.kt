@@ -14,7 +14,7 @@ import com.rainsoundsleep.app.audio.AudioEngine
 import com.rainsoundsleep.app.audio.LayerKind
 import com.rainsoundsleep.app.audio.SoundCatalog
 import com.rainsoundsleep.app.data.Mix
-import com.rainsoundsleep.app.widget.RainWidget
+import com.rainsoundsleep.app.widget.Widgets
 import com.rainsoundsleep.app.data.Presets
 import com.rainsoundsleep.app.data.Repository
 import com.rainsoundsleep.app.data.Session
@@ -136,9 +136,9 @@ class PlaybackController(
         }
         // keep the home screen widget in sync (only when something visible changes)
         scope.launch {
-            state.map { Triple(it.isPlaying, it.mix.name + "|" + it.mix.icon, it.timerRemainingMs != null) }
+            state.map { listOf(it.isPlaying, it.mix.id + "|" + it.mix.name + "|" + it.mix.icon, it.timerRemainingMs?.let { t -> (t + 59_999) / 60_000 }, it.wakeAt) }
                 .distinctUntilChanged()
-                .collect { RainWidget.push(context, _state.value) }
+                .collect { Widgets.refresh(context) }
         }
         scope.launch {
             repo.settings.collect { s ->

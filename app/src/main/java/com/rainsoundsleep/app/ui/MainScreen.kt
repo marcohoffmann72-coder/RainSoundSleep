@@ -110,6 +110,11 @@ fun MainScreen(vm: MainViewModel) {
             "diary" -> {
                 favoritesOpen = false; sleepMode = false; diaryOpen = true
             }
+            "sleep" -> {
+                favoritesOpen = false; diaryOpen = false
+                if (!vm.player.value.isPlaying) vm.toggle()
+                sleepMode = true
+            }
         }
         if (requested != null) vm.requestedTab.value = null
     }
