@@ -376,6 +376,12 @@ private fun hints(context: Context): List<Hint> {
             "Vollbild-Wecker nicht erlaubt", "Dann erscheint beim Klingeln nur eine Benachrichtigung statt des Weckbildschirms mit Sonnenaufgang.", "Erlauben",
         ) { Intent(AndroidSettings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, pkg) }
     }
+    if (!AndroidSettings.canDrawOverlays(context)) {
+        list += Hint(
+            "Über anderen Apps anzeigen",
+            "Damit der Weckbildschirm auch bei ausgeschaltetem Display angezeigt wird, statt nur Ton abzuspielen.", "Erlauben",
+        ) { Intent(AndroidSettings.ACTION_MANAGE_OVERLAY_PERMISSION, pkg) }
+    }
     val pm = context.getSystemService(PowerManager::class.java)
     if (!pm.isIgnoringBatteryOptimizations(context.packageName)) {
         list += Hint(
@@ -394,6 +400,16 @@ private fun hints(context: Context): List<Hint> {
             "Öffnen", confirmKey = "xiaomi_autostart",
         ) {
             Intent().setComponent(ComponentName("com.miui.securitycenter", "com.miui.permcenter.autostart.AutoStartManagementActivity"))
+        }
+        list += Hint(
+            "Xiaomi: Weckbildschirm erlauben",
+            "Unter „Weitere Berechtigungen“ bitte „Auf dem Sperrbildschirm anzeigen“ und „Pop-up-Fenster beim Ausführen im Hintergrund anzeigen“ erlauben. " +
+                "Sonst bleibt der Bildschirm aus und nur der Ton läuft.",
+            "Öffnen", confirmKey = "xiaomi_popup",
+        ) {
+            Intent("miui.intent.action.APP_PERM_EDITOR").setClassName(
+                "com.miui.securitycenter", "com.miui.permcenter.permissions.PermissionsEditorActivity",
+            ).putExtra("extra_pkgname", context.packageName)
         }
     }
     val prefs = hintPrefs(context)

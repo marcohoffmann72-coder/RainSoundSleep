@@ -82,12 +82,30 @@ class AlarmService : Service() {
                 )
                 startForegroundCompat(buildNotification(r))
                 startRinging(r)
+                openRingingScreen()
             }
             ACTION_SNOOZE -> snooze()
             ACTION_DISMISS -> dismiss()
             else -> if (_ringing.value == null) stopSelf()
         }
         return START_NOT_STICKY
+    }
+
+    /**
+     * The full-screen notification is the official way, but several vendors (Xiaomi/MIUI, ...) swallow it.
+     * With the "draw over other apps" permission (or the vendor's pop-up permission) Android lets the
+     * service open the alarm screen itself, so try that as well; the activity is singleInstance, so a
+     * second start only brings the existing one forward.
+     */
+    private fun openRingingScreen() {
+        try {
+            startActivity(
+                Intent(this, AlarmActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_USER_ACTION)
+            )
+        } catch (e: Exception) {
+            android.util.Log.w("AlarmService", "direct start of the alarm screen refused", e)
+        }
     }
 
     private fun startForegroundCompat(n: Notification) {
