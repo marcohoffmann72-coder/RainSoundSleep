@@ -1,0 +1,353 @@
+<!DOCTYPE html><html><body style="margin:0;background:#000">
+<canvas id="c"></canvas>
+<script>
+// Generative rain artwork for RainSoundSleep. Deterministic per scene (seeded random).
+const W = 1080, H = 1350;
+let seed = 1;
+const rnd = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+const R = (a, b) => a + (b - a) * rnd();
+
+function mk(w = W, h = H) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
+
+function sky(g, stops) {
+  const gr = g.createLinearGradient(0, 0, 0, H);
+  stops.forEach(([o, c]) => gr.addColorStop(o, c));
+  g.fillStyle = gr; g.fillRect(0, 0, W, H);
+}
+function glow(g, x, y, r, color, a = 1) {
+  const gr = g.createRadialGradient(x, y, 0, x, y, r);
+  gr.addColorStop(0, color); gr.addColorStop(1, 'rgba(0,0,0,0)');
+  g.globalAlpha = a; g.fillStyle = gr; g.fillRect(x - r, y - r, 2 * r, 2 * r); g.globalAlpha = 1;
+}
+function clouds(g, y0, y1, n, colA, colB, blur = 30, size = [60, 220]) {
+  g.save(); g.filter = `blur(${blur}px)`;
+  for (let i = 0; i < n; i++) {
+    const x = R(-100, W + 100), y = R(y0, y1), r = R(size[0], size[1]);
+    const gr = g.createRadialGradient(x, y - r * 0.3, r * 0.1, x, y, r);
+    gr.addColorStop(0, colA); gr.addColorStop(1, colB);
+    g.fillStyle = gr; g.beginPath(); g.ellipse(x, y, r * R(1.2, 2.2), r * R(0.5, 0.8), 0, 0, 7); g.fill();
+  }
+  g.restore();
+}
+function hills(g, base, amp, color, freqs = [0.003, 0.007, 0.017], blur = 0) {
+  const ph = freqs.map(() => R(0, 6.28));
+  g.save(); if (blur) g.filter = `blur(${blur}px)`;
+  g.fillStyle = color; g.beginPath(); g.moveTo(0, H);
+  for (let x = 0; x <= W; x += 4) {
+    let y = base; freqs.forEach((f, i) => y -= Math.sin(x * f + ph[i]) * amp / (i + 1));
+    g.lineTo(x, y);
+  }
+  g.lineTo(W, H); g.closePath(); g.fill(); g.restore();
+}
+function fir(g, x, y, h, color) {
+  g.fillStyle = color; g.beginPath();
+  const w = h * 0.36;
+  for (let k = 0; k < 4; k++) {
+    const t = y - h * (k * 0.22), ww = w * (1 - k * 0.2);
+    g.moveTo(x - ww, t); g.lineTo(x, t - h * 0.42); g.lineTo(x + ww, t);
+  }
+  g.fill(); g.fillRect(x - h * 0.03, y - h * 0.04, h * 0.06, h * 0.08);
+}
+function forest(g, base, n, hmin, hmax, color, blur = 0) {
+  g.save(); if (blur) g.filter = `blur(${blur}px)`;
+  for (let i = 0; i < n; i++) fir(g, R(-40, W + 40), base + R(-10, 20), R(hmin, hmax), color);
+  g.fillStyle = color; g.fillRect(0, base + 10, W, H - base);
+  g.restore();
+}
+function house(g, x, y, w, h, color, lit = '#ffcf7a', roofH = 0.6) {
+  g.fillStyle = color;
+  g.fillRect(x, y - h, w, h);
+  g.beginPath(); g.moveTo(x - w * 0.08, y - h); g.lineTo(x + w / 2, y - h - w * roofH * 0.7); g.lineTo(x + w * 1.08, y - h); g.fill();
+  if (lit) {
+    const ww = w * 0.16, wh = h * 0.28;
+    [[0.2, 0.35], [0.62, 0.35]].forEach(([fx, fy]) => {
+      if (rnd() < 0.8) { glow(g, x + w * fx + ww / 2, y - h + h * fy + wh / 2, w * 0.5, 'rgba(255,190,110,0.35)');
+        g.fillStyle = lit; g.fillRect(x + w * fx, y - h + h * fy, ww, wh); g.fillStyle = color; }
+    });
+  }
+}
+function rain(g, n, len, alpha, angle = 0.12, width = 1.2, color = '200,220,255', y0 = 0, y1 = H) {
+  g.save(); g.lineCap = 'round';
+  for (let i = 0; i < n; i++) {
+    const x = R(-100, W + 100), y = R(y0, y1), l = len * R(0.5, 1.4), a = alpha * R(0.3, 1);
+    g.strokeStyle = `rgba(${color},${a})`; g.lineWidth = width * R(0.6, 1.3);
+    g.beginPath(); g.moveTo(x, y); g.lineTo(x - l * angle, y + l); g.stroke();
+  }
+  g.restore();
+}
+function lightning(g, x, y, len, ang, width, depth = 0) {
+  let cx = x, cy = y; const pts = [[cx, cy]];
+  const steps = 18, base = ang;
+  for (let i = 0; i < steps; i++) {
+    ang = Math.max(base - 0.55, Math.min(base + 0.55, ang + R(-0.45, 0.45))); cx += Math.sin(ang) * len / steps; cy += Math.cos(ang) * len / steps; pts.push([cx, cy]);
+    if (depth < 2 && rnd() < 0.14) lightning(g, cx, cy, len * R(0.25, 0.5), ang + R(-0.9, 0.9), width * 0.5, depth + 1);
+  }
+  [[24, 'rgba(160,140,255,0.10)'], [10, 'rgba(190,180,255,0.25)'], [width, 'rgba(250,248,255,0.95)']].forEach(([lw, c]) => {
+    g.save(); g.strokeStyle = c; g.lineWidth = lw * (depth ? 0.6 : 1); g.lineJoin = 'round'; if (lw > 5) g.filter = 'blur(6px)';
+    g.beginPath(); pts.forEach(([px, py], i) => i ? g.lineTo(px, py) : g.moveTo(px, py)); g.stroke(); g.restore();
+  });
+}
+function mist(g, y, h, color) {
+  const gr = g.createLinearGradient(0, y - h, 0, y + h);
+  gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(0.5, color); gr.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = gr; g.fillRect(0, y - h, W, 2 * h);
+}
+function reflect(g, src, y, alpha = 0.35, blur = 8) {
+  // mirror everything above y onto the wet ground below
+  g.save(); g.globalAlpha = alpha; g.filter = `blur(${blur}px)`;
+  g.translate(0, 2 * y); g.scale(1, -1);
+  g.drawImage(src, 0, 0, W, y, 0, 0, W, y);
+  g.restore();
+}
+function bokeh(g, n, colors, rmin, rmax, y0 = 0, y1 = H, a = 0.5) {
+  for (let i = 0; i < n; i++) {
+    const x = R(0, W), y = R(y0, y1), r = R(rmin, rmax), c = colors[Math.floor(R(0, colors.length))];
+    const gr = g.createRadialGradient(x, y, r * 0.2, x, y, r);
+    gr.addColorStop(0, `rgba(${c},${a})`); gr.addColorStop(0.85, `rgba(${c},${a * 0.6})`); gr.addColorStop(1, `rgba(${c},0)`);
+    g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
+  }
+}
+// rain on a window pane: blurred background + refracting droplets + running trails
+function glass(g, bg, nDrops = 420, big = 1) {
+  const blurred = mk(); const b = blurred.getContext('2d');
+  b.filter = 'blur(22px)'; b.drawImage(bg, -40, -40, W + 80, H + 80);
+  g.drawImage(blurred, 0, 0);
+  g.fillStyle = 'rgba(10,20,40,0.18)'; g.fillRect(0, 0, W, H);
+  // trails
+  for (let i = 0; i < 14 * big; i++) {
+    const x = R(0, W); let y = R(-100, H * 0.6); const len = R(150, 600);
+    g.save(); g.strokeStyle = 'rgba(200,220,255,0.10)'; g.lineWidth = R(4, 9); g.lineCap = 'round';
+    g.beginPath(); g.moveTo(x, y); let cx = x;
+    for (let k = 0; k < 20; k++) { cx += R(-4, 4); g.lineTo(cx, y + len * k / 20); } g.stroke(); g.restore();
+  }
+  const drops = [];
+  for (let i = 0; i < nDrops; i++) {
+    const r = Math.pow(rnd(), 2.6) * 26 * big + 2;
+    drops.push([R(0, W), R(0, H), r]);
+  }
+  drops.sort((a, b) => a[2] - b[2]);
+  drops.forEach(([x, y, r]) => {
+    const ry = r * R(1.0, 1.25);
+    g.save(); g.beginPath(); g.ellipse(x, y, r, ry, 0, 0, 7); g.clip();
+    // refraction: the scene appears flipped and sharper inside the drop
+    g.translate(x, y); g.scale(-1, -1);
+    const s = 9;
+    g.drawImage(bg, x - r * s, y - r * s, 2 * r * s, 2 * r * s, -r, -ry, 2 * r, 2 * ry);
+    g.restore();
+    g.save();
+    const sh = g.createRadialGradient(x, y + ry * 0.3, r * 0.2, x, y, r * 1.05);
+    sh.addColorStop(0, 'rgba(0,0,0,0)'); sh.addColorStop(0.8, 'rgba(0,0,0,0.05)'); sh.addColorStop(1, 'rgba(0,0,10,0.45)');
+    g.fillStyle = sh; g.beginPath(); g.ellipse(x, y, r, ry, 0, 0, 7); g.fill();
+    g.fillStyle = 'rgba(255,255,255,0.55)'; g.beginPath(); g.ellipse(x - r * 0.3, y - ry * 0.45, r * 0.22, r * 0.14, -0.5, 0, 7); g.fill();
+    g.restore();
+  });
+}
+function vignette(g, a = 0.55) {
+  const gr = g.createRadialGradient(W / 2, H * 0.45, H * 0.2, W / 2, H * 0.5, H * 0.85);
+  gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, `rgba(0,0,0,${a})`);
+  g.fillStyle = gr; g.fillRect(0, 0, W, H);
+}
+function grain(g, a = 10) {
+  const id = g.getImageData(0, 0, W, H), d = id.data;
+  for (let i = 0; i < d.length; i += 4) { const n = (rnd() - 0.5) * a; d[i] += n; d[i + 1] += n; d[i + 2] += n; }
+  g.putImageData(id, 0, 0);
+}
+function moon(g, x, y, r) {
+  glow(g, x, y, r * 6, 'rgba(180,200,255,0.18)');
+  g.fillStyle = '#e8eefc'; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
+}
+function stars(g, n, y1) { for (let i = 0; i < n; i++) { g.fillStyle = `rgba(220,230,255,${R(0.1, 0.7)})`; g.fillRect(R(0, W), R(0, y1), R(1, 2.4), R(1, 2.4)); } }
+
+const scenes = {
+  rain() { // Sanfter Landregen: village at blue hour
+    const c = mk(), g = c.getContext('2d');
+    sky(g, [[0, '#1a2a4c'], [0.45, '#3a4f78'], [0.7, '#4d5f85'], [1, '#0d1424']]);
+    clouds(g, 0, 500, 40, 'rgba(110,130,170,0.55)', 'rgba(60,75,110,0)', 40);
+    hills(g, 820, 60, '#2b3a5c', undefined, 3);
+    hills(g, 900, 40, '#1d2943');
+    for (let i = 0; i < 7; i++) house(g, R(40, W - 200), R(930, 990), R(90, 160), R(70, 110), '#121a2e');
+    forest(g, 1000, 30, 120, 260, '#0d1424');
+    g.fillStyle = '#0a101d'; g.fillRect(0, 1060, W, H);
+    reflect(g, c, 1060, 0.3, 10);
+    mist(g, 900, 120, 'rgba(120,140,180,0.18)');
+    rain(g, 2600, 60, 0.35, 0.1, 1.1);
+    vignette(g); grain(g, 8); return c;
+  },
+  storm() { // Gewitternacht
+    const c = mk(), g = c.getContext('2d');
+    sky(g, [[0, '#07060f'], [0.5, '#1b1538'], [1, '#05040a']]);
+    glow(g, 620, 420, 600, 'rgba(150,120,255,0.55)');
+    clouds(g, 0, 600, 60, 'rgba(70,55,120,0.8)', 'rgba(20,15,40,0)', 35, [80, 260]);
+    lightning(g, 640, 180, 820, R(-0.3, 0.3), 3.2);
+    glow(g, 640, 300, 260, 'rgba(220,210,255,0.35)');
+    hills(g, 980, 80, '#0d0b1c', undefined, 2);
+    forest(g, 1050, 40, 100, 230, '#06050d');
+    rain(g, 3400, 90, 0.45, 0.22, 1.2, '210,200,255');
+    vignette(g, 0.6); grain(g, 9); return c;
+  },
+  window() { // Am Fenster: city bokeh behind wet glass
+    const bg = mk(), b = bg.getContext('2d');
+    sky(b, [[0, '#0c1530'], [0.6, '#1a2240'], [1, '#2a1c2a']]);
+    bokeh(b, 70, ['255,180,90', '255,120,80', '120,170,255', '255,220,150'], 20, 70, 400, 1300, 0.55);
+    bokeh(b, 40, ['255,200,120', '140,190,255'], 60, 140, 300, 1300, 0.35);
+    const c = mk(), g = c.getContext('2d');
+    glass(g, bg, 520, 1);
+    vignette(g, 0.5); grain(g, 7); return c;
+  },
+  tent() { // Zelt im Wald
+    const c = mk(), g = c.getContext('2d');
+    sky(g, [[0, '#0b1a1c'], [0.5, '#163035'], [1, '#050b0c']]);
+    clouds(g, 0, 400, 30, 'rgba(70,100,105,0.6)', 'rgba(20,40,40,0)', 40);
+    forest(g, 760, 35, 300, 520, '#10272a', 4);
+    mist(g, 760, 140, 'rgba(120,170,170,0.18)');
+    forest(g, 900, 30, 380, 640, '#08181a');
+    // tent with warm inner light
+    const tx = 540, ty = 1080;
+    glow(g, tx, ty - 90, 340, 'rgba(255,170,80,0.45)');
+    g.fillStyle = '#e29a4a'; g.beginPath(); g.moveTo(tx - 220, ty); g.lineTo(tx, ty - 230); g.lineTo(tx + 220, ty); g.fill();
+    g.fillStyle = '#ffd28a'; g.beginPath(); g.moveTo(tx - 50, ty); g.lineTo(tx, ty - 160); g.lineTo(tx + 50, ty); g.fill();
+    g.fillStyle = 'rgba(60,30,10,0.35)'; g.beginPath(); g.moveTo(tx, ty - 230); g.lineTo(tx + 220, ty); g.lineTo(tx + 60, ty); g.fill();
+    g.fillStyle = '#04100f'; g.fillRect(0, ty, W, H);
+    reflect(g, c, ty, 0.25, 12);
+    rain(g, 2400, 70, 0.35, 0.08, 1.1, '190,230,230');
+    vignette(g, 0.6); grain(g, 9); return c;
+  },
+  fire() { // Kamin & Regen: inside, window with rain, warm firelight
+    const out = scenes.rain();
+    const c = mk(), g = c.getContext('2d');
+    g.fillStyle = '#1b0f08'; g.fillRect(0, 0, W, H);
+    // window frame
+    const wx = 170, wy = 170, ww = 740, wh = 760;
+    const win = mk(), wg = win.getContext('2d'); glass(wg, out, 260, 0.8);
+    g.drawImage(win, 0, 0, W, H, wx, wy, ww, wh);
+    g.strokeStyle = '#2a170b'; g.lineWidth = 26; g.strokeRect(wx, wy, ww, wh);
+    g.beginPath(); g.moveTo(wx + ww / 2, wy); g.lineTo(wx + ww / 2, wy + wh); g.moveTo(wx, wy + wh / 2); g.lineTo(wx + ww, wy + wh / 2); g.lineWidth = 16; g.stroke();
+    g.fillStyle = '#24140a'; g.fillRect(wx - 60, wy + wh + 10, ww + 120, 40);
+    // fire glow from below
+    glow(g, 300, 1350, 900, 'rgba(255,120,40,0.55)');
+    glow(g, 300, 1300, 380, 'rgba(255,190,90,0.6)');
+    // candle / mug silhouettes on sill
+    g.fillStyle = '#120904'; g.fillRect(wx + 520, wy + wh - 70, 70, 80); g.beginPath(); g.arc(wx + 600, wy + wh - 30, 22, -1.5, 1.5); g.lineWidth = 10; g.strokeStyle = '#120904'; g.stroke();
+    vignette(g, 0.55); grain(g, 8); return c;
+  },
+  bolt() { // Sommergewitter over fields
+    const c = mk(), g = c.getContext('2d');
+    sky(g, [[0, '#120f22'], [0.45, '#3b3363'], [0.72, '#7a6a8f'], [1, '#141020']]);
+    clouds(g, 0, 650, 55, 'rgba(90,80,140,0.75)', 'rgba(30,25,50,0)', 30, [90, 280]);
+    glow(g, 300, 500, 500, 'rgba(255,230,200,0.35)');
+    lightning(g, 280, 300, 640, 0.1, 3.5);
+    hills(g, 960, 50, '#2a2540', [0.002, 0.006], 2);
+    g.fillStyle = '#17142a'; g.fillRect(0, 1000, W, H);
+    // field rows
+    g.strokeStyle = 'rgba(120,110,170,0.15)'; g.lineWidth = 2;
+    for (let i = 0; i < 30; i++) { g.beginPath(); g.moveTo(W / 2, 1000); g.lineTo(-800 + i * 95, H); g.stroke(); }
+    rain(g, 3000, 110, 0.4, 0.25, 1.3, '220,210,255');
+    vignette(g, 0.55); grain(g, 9); return c;
+  },
+  home() { // Dachboden: skylight with drops, looking up at the night
+    const bg = mk(), b = bg.getContext('2d');
+    sky(b, [[0, '#0a1124'], [1, '#1c2b4d']]);
+    clouds(b, 0, H, 50, 'rgba(90,110,160,0.6)', 'rgba(30,40,70,0)', 40);
+    moon(b, 720, 380, 55);
+    const c = mk(), g = c.getContext('2d');
+    g.fillStyle = '#0c0e14'; g.fillRect(0, 0, W, H);
+    const win = mk(), wg = win.getContext('2d'); glass(wg, bg, 360, 0.9);
+    g.save(); g.beginPath(); g.moveTo(240, 180); g.lineTo(840, 180); g.lineTo(940, 1150); g.lineTo(140, 1150); g.closePath(); g.clip();
+    g.drawImage(win, 0, 0); g.restore();
+    g.strokeStyle = '#1d1a18'; g.lineWidth = 30; g.beginPath(); g.moveTo(240, 180); g.lineTo(840, 180); g.lineTo(940, 1150); g.lineTo(140, 1150); g.closePath(); g.stroke();
+    // wooden beams
+    g.fillStyle = '#14110f'; [[0, 0, 200, H], [880, 0, 200, H]].forEach(r => g.fillRect(...r));
+    glow(g, 540, 700, 600, 'rgba(120,150,220,0.12)');
+    vignette(g, 0.6); grain(g, 8); return c;
+  },
+  moon() { // Tiefschlaf: moonlit clouds, very calm
+    const c = mk(), g = c.getContext('2d');
+    sky(g, [[0, '#050a18'], [0.6, '#0f1a35'], [1, '#060a14']]);
+    stars(g, 220, 700);
+    moon(g, 760, 360, 70);
+    clouds(g, 300, 900, 40, 'rgba(70,90,140,0.55)', 'rgba(20,30,60,0)', 45, [100, 300]);
+    hills(g, 1100, 50, '#0a1122', [0.0025, 0.006], 3);
+    hills(g, 1180, 30, '#060b16');
+    rain(g, 900, 50, 0.18, 0.05, 1, '200,215,255', 0, H);
+    vignette(g, 0.5); grain(g, 7); return c;
+  },
+  umbrella() { // Spaziergang: street lamp, wet street
+    const c = mk(), g = c.getContext('2d');
+    sky(g, [[0, '#0b1020'], [0.6, '#1b2338'], [1, '#0a0d16']]);
+    for (let i = 0; i < 6; i++) { const bx = i * 190 - 20, bw = R(150, 200), bh = R(380, 680);
+      g.fillStyle = i % 2 ? '#1a2135' : '#151b2c'; g.fillRect(bx, 1030 - bh, bw, bh);
+      for (let wy = 1030 - bh + 30; wy < 1000; wy += 52) for (let wx = bx + 18; wx < bx + bw - 30; wx += 38)
+        if (rnd() < 0.3) { g.fillStyle = rnd() < 0.7 ? 'rgba(255,200,120,0.85)' : 'rgba(170,200,255,0.6)'; g.fillRect(wx, wy, 16, 24); } }
+    const lx = 760;
+    glow(g, lx, 520, 420, 'rgba(255,190,110,0.35)');
+    g.fillStyle = '#05070c'; g.fillRect(lx - 6, 520, 12, 520); g.fillRect(lx - 40, 510, 80, 16);
+    glow(g, lx, 535, 70, 'rgba(255,220,160,0.95)');
+    g.fillStyle = '#0b0e16'; g.fillRect(0, 1030, W, H);
+    reflect(g, c, 1030, 0.45, 6);
+    // umbrella person
+    const px = 360, py = 1050;
+    g.fillStyle = '#04060a'; g.fillRect(px - 22, py - 230, 44, 230);
+    g.beginPath(); g.arc(px, py - 260, 28, 0, 7); g.fill();
+    g.beginPath(); g.ellipse(px, py - 300, 150, 70, 0, Math.PI, 0); g.fill();
+    g.strokeStyle = '#04060a'; g.lineWidth = 6; g.beginPath(); g.moveTo(px, py - 300); g.lineTo(px, py - 200); g.stroke();
+    rain(g, 2600, 70, 0.4, 0.06, 1.1, '255,225,180', 200, 1000);
+    rain(g, 1500, 60, 0.25, 0.06, 1, '200,215,255');
+    vignette(g, 0.6); grain(g, 9); return c;
+  },
+  cloud() { // Fernes Grollen: horizon flashes far away
+    const c = mk(), g = c.getContext('2d');
+    sky(g, [[0, '#0d1222'], [0.55, '#28304d'], [0.75, '#4a3f66'], [1, '#0b0d18']]);
+    clouds(g, 0, 600, 40, 'rgba(80,90,130,0.6)', 'rgba(30,35,60,0)', 40);
+    glow(g, 260, 900, 380, 'rgba(200,170,255,0.45)');
+    glow(g, 820, 930, 250, 'rgba(200,170,255,0.3)');
+    clouds(g, 780, 980, 25, 'rgba(110,95,160,0.7)', 'rgba(40,35,70,0)', 25, [60, 160]);
+    hills(g, 1040, 30, '#0c0e1b', [0.002, 0.005]);
+    g.fillStyle = '#0a0c16'; g.fillRect(0, 1060, W, H);
+    reflect(g, c, 1060, 0.3, 10);
+    rain(g, 1600, 60, 0.28, 0.1, 1.1);
+    vignette(g, 0.5); grain(g, 8); return c;
+  },
+  sea() { // Regen am Meer
+    const c = mk(), g = c.getContext('2d');
+    sky(g, [[0, '#0c1424'], [0.5, '#2d3e5c'], [0.62, '#46597a'], [1, '#08101c']]);
+    clouds(g, 0, 700, 45, 'rgba(100,120,160,0.6)', 'rgba(40,50,80,0)', 40);
+    g.fillStyle = '#101a2c'; g.fillRect(0, 820, W, H);
+    for (let i = 0; i < 90; i++) { const y = 820 + Math.pow(i / 90, 2) * 530; g.strokeStyle = `rgba(150,170,210,${0.05 + 0.15 * i / 90})`; g.lineWidth = 1 + 3 * i / 90; g.beginPath();
+      for (let x = 0; x <= W; x += 10) g.lineTo(x, y + Math.sin(x * 0.01 + i) * (2 + 6 * i / 90)); g.stroke(); }
+    glow(g, 820, 830, 160, 'rgba(255,220,170,0.5)'); // lighthouse
+    g.fillStyle = '#060a12'; g.fillRect(812, 760, 16, 70);
+    mist(g, 820, 90, 'rgba(150,170,200,0.2)');
+    rain(g, 2600, 70, 0.35, 0.15, 1.1);
+    vignette(g, 0.5); grain(g, 8); return c;
+  },
+  night() { // Sommernacht nach dem Regen
+    const c = mk(), g = c.getContext('2d');
+    sky(g, [[0, '#06101a'], [0.6, '#0f2530'], [1, '#050a0c']]);
+    stars(g, 300, 800);
+    moon(g, 280, 300, 50);
+    hills(g, 980, 70, '#0a1a1c', undefined, 2);
+    // fireflies
+    for (let i = 0; i < 40; i++) { const x = R(0, W), y = R(900, 1300); glow(g, x, y, R(14, 30), 'rgba(220,255,150,0.6)'); }
+    g.fillStyle = '#04090a'; g.beginPath(); g.moveTo(0, H);
+    for (let x = 0; x <= W; x += 6) g.lineTo(x, 1150 - Math.abs(Math.sin(x * 0.3)) * R(20, 120)); g.lineTo(W, H); g.fill();
+    rain(g, 400, 40, 0.15, 0.05, 1);
+    vignette(g, 0.5); grain(g, 7); return c;
+  },
+  breath() { // Atem-Regen: soft abstract drops
+    const c = mk(), g = c.getContext('2d');
+    sky(g, [[0, '#0a1430'], [1, '#132447']]);
+    bokeh(g, 60, ['120,170,255', '160,140,255', '120,220,230'], 30, 160, 0, H, 0.25);
+    const win = mk(), wg = win.getContext('2d'); glass(wg, c, 300, 0.7);
+    g.drawImage(win, 0, 0);
+    vignette(g, 0.45); grain(g, 6); return c;
+  },
+};
+
+window.renderScene = (name, s) => {
+  seed = s;
+  const out = scenes[name]();
+  const c = document.getElementById('c'); c.width = W; c.height = H;
+  c.getContext('2d').drawImage(out, 0, 0);
+  return c.toDataURL('image/webp', 0.84);
+};
+</script></body></html>

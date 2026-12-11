@@ -6,6 +6,11 @@ import androidx.lifecycle.viewModelScope
 import com.rainsoundsleep.app.RainApp
 import com.rainsoundsleep.app.data.Mix
 import com.rainsoundsleep.app.data.Settings
+import com.rainsoundsleep.app.data.SleepJournal
+import com.rainsoundsleep.app.data.SleepRating
+import com.rainsoundsleep.app.data.Worry
+import com.rainsoundsleep.app.playback.BreathPattern
+import kotlinx.coroutines.flow.combine
 import com.rainsoundsleep.app.data.Stats
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -25,7 +30,31 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val stats: StateFlow<Stats> = repo.sessions.map { Stats.from(it) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, Stats.from(emptyList()))
 
+    val ratings: StateFlow<List<SleepRating>> = repo.ratings.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    val worries: StateFlow<List<Worry>> = repo.worries.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    val pendingRating: StateFlow<String?> = combine(repo.sessions, repo.ratings) { s, r -> SleepJournal.pendingRating(s, r) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+    val lightning = controller.lightning
+
     fun play(mix: Mix) = controller.play(mix)
+    fun setTimerUntil(h: Int, m: Int) = controller.setTimerUntil(h, m)
+    fun startBreathing(p: BreathPattern, minutes: Int) = controller.startBreathing(p, minutes)
+    fun stopBreathing() = controller.stopBreathing()
+
+    fun rateNight(rating: Int, mixName: String) = viewModelScope.launch {
+        repo.addRating(SleepRating(SleepJournal.nightKey(System.currentTimeMillis()), rating, mixName))
+    }
+
+    fun addWorry(text: String) = viewModelScope.launch {
+        if (text.isNotBlank()) repo.updateWorries { it + Worry(System.currentTimeMillis(), text.trim().take(200)) }
+    }
+
+    fun toggleWorry(w: Worry) = viewModelScope.launch {
+        repo.updateWorries { l -> l.map { if (it.id == w.id) it.copy(done = !it.done) else it } }
+    }
+
+    fun deleteWorry(w: Worry) = viewModelScope.launch { repo.updateWorries { l -> l.filterNot { it.id == w.id } } }
+    fun clearDoneWorries() = viewModelScope.launch { repo.updateWorries { l -> l.filterNot { it.done } } }
     fun toggle() = controller.toggle()
     fun stop() = controller.stopAll()
     fun setTimer(min: Int) = controller.setTimer(min)

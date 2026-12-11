@@ -212,3 +212,21 @@ class BrownSynth(private val rng: Rng) {
         }
     }
 }
+
+/** Pink noise (equal energy per octave), stereo-decorrelated, gently rolled off above 12 kHz. */
+class PinkSynth(private val rng: Rng) {
+    private val l = Pink(rng)
+    private val r = Pink(rng)
+    private val lpL = Biquad().apply { lowpass(12000f, 0.6f) }
+    private val lpR = Biquad().apply { lowpass(12000f, 0.6f) }
+    private val hpL = Biquad().apply { highpass(30f) }
+    private val hpR = Biquad().apply { highpass(30f) }
+
+    fun render(outL: FloatArray, outR: FloatArray, n: Int, gains: FloatArray) {
+        for (i in 0 until n) {
+            val g = gains[i]
+            outL[i] += hpL.process(lpL.process(l.next())) * g
+            outR[i] += hpR.process(lpR.process(r.next())) * g
+        }
+    }
+}

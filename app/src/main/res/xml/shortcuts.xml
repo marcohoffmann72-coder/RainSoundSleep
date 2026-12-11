@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="storm"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_storm"
+        android:shortcutShortLabel="@string/sc_storm"
+        android:shortcutLongLabel="@string/sc_storm">
+        <intent
+            android:action="com.rainsoundsleep.app.SHORTCUT"
+            android:targetPackage="com.rainsoundsleep.app"
+            android:targetClass="com.rainsoundsleep.app.MainActivity">
+            <extra android:name="shortcut" android:value="storm" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="deep"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_moon"
+        android:shortcutShortLabel="@string/sc_deep"
+        android:shortcutLongLabel="@string/sc_deep">
+        <intent
+            android:action="com.rainsoundsleep.app.SHORTCUT"
+            android:targetPackage="com.rainsoundsleep.app"
+            android:targetClass="com.rainsoundsleep.app.MainActivity">
+            <extra android:name="shortcut" android:value="deep" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="breath"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_breath"
+        android:shortcutShortLabel="@string/sc_breath"
+        android:shortcutLongLabel="@string/sc_breath">
+        <intent
+            android:action="com.rainsoundsleep.app.SHORTCUT"
+            android:targetPackage="com.rainsoundsleep.app"
+            android:targetClass="com.rainsoundsleep.app.MainActivity">
+            <extra android:name="shortcut" android:value="breath" />
+        </intent>
+    </shortcut>
+</shortcuts>

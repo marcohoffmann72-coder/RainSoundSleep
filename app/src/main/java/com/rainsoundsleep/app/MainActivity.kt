@@ -1,5 +1,6 @@
 package com.rainsoundsleep.app
 
+import android.content.Intent
 import android.graphics.Color
 import android.media.AudioManager
 import android.os.Bundle
@@ -9,6 +10,8 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.lifecycle.lifecycleScope
+import com.rainsoundsleep.app.data.Presets
+import com.rainsoundsleep.app.playback.BreathPattern
 import com.rainsoundsleep.app.ui.MainScreen
 import com.rainsoundsleep.app.ui.MainViewModel
 import com.rainsoundsleep.app.ui.RainTheme
@@ -36,5 +39,23 @@ class MainActivity : ComponentActivity() {
         setContent {
             RainTheme { MainScreen(vm) }
         }
+        if (savedInstanceState == null) handleShortcut(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handleShortcut(intent)
+    }
+
+    /** Launcher shortcuts (long press on the app icon). */
+    private fun handleShortcut(intent: Intent?) {
+        val c = (application as RainApp).controller
+        when (intent?.getStringExtra("shortcut")) {
+            "storm" -> c.play(Presets.all.first { it.id == "preset_gewitternacht" })
+            "deep" -> c.play(Presets.all.first { it.id == "preset_tiefschlaf" })
+            "breath" -> c.startBreathing(BreathPattern.all[1], 5)
+            else -> return
+        }
+        intent.removeExtra("shortcut")
     }
 }

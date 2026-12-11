@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
@@ -131,9 +132,10 @@ private fun FavoriteRow(
     ) {
         Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(
-                Modifier.size(46.dp).clip(CircleShape).background(if (playing) Rain.Drop else Rain.Drop.copy(alpha = 0.16f)),
+                Modifier.size(64.dp).clip(RoundedCornerShape(16.dp)),
                 contentAlignment = Alignment.Center,
             ) {
+                SceneArt(artKeyFor(mix), Modifier.matchParentSize(), fadeBottom = false, dim = if (playing) 0.2f else 0.45f)
                 Icon(
                     if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, null,
                     tint = if (playing) Color(0xFF04122B) else Rain.DropSoft

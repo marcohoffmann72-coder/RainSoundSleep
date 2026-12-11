@@ -1,9 +1,11 @@
 package com.rainsoundsleep.app.ui
 
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
@@ -21,7 +23,10 @@ object Rain {
     val Storm = Color(0xFFB59CFF)
     val Bolt = Color(0xFFFFD27A)
     val Text = Color(0xFFE6ECF7)
-    val TextDim = Color(0xFF8E9BB3)
+    val TextDim = Color(0xFF9AA7BE)
+    val Glass = Color(0x99101A2E)
+    val GlassLine = Color(0x33FFFFFF)
+    val Calm = Color(0xFF7FD6C2)
     val background = Brush.verticalGradient(listOf(Color(0xFF0D1830), Night, Night))
 }
 
@@ -61,5 +66,8 @@ private val type = Typography(
 
 @Composable
 fun RainTheme(content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = colors, typography = type, content = content)
+    MaterialTheme(colorScheme = colors, typography = type) {
+        // light text everywhere, also inside containers with a transparent background
+        CompositionLocalProvider(LocalContentColor provides Rain.Text, content = content)
+    }
 }

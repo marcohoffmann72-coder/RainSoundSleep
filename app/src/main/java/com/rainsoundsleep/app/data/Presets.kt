@@ -45,8 +45,9 @@ object Presets {
         ),
         Mix(
             id = "preset_tiefschlaf", name = "Tiefschlaf", icon = "moon",
-            description = "Endloser, weicher Regen ohne Überraschungen",
-            volumes = mapOf("synth_rain" to 0.7f, "synth_brown" to 0.45f, "rain_roof" to 0.3f), liveliness = 0.15f,
+            description = "Weicher Regen, wird zum Timer-Ende leiser und dunkler",
+            volumes = mapOf("synth_rain" to 0.65f, "synth_pink" to 0.3f, "synth_brown" to 0.35f, "rain_roof" to 0.3f),
+            liveliness = 0.15f, warmth = 0.25f, windDown = true,
         ),
         Mix(
             id = "preset_schirm", name = "Spaziergang", icon = "umbrella",
@@ -59,6 +60,29 @@ object Presets {
             volumes = mapOf("rain_soft" to 0.6f, "synth_rain" to 0.4f),
             thunderOn = true, thunderLevel = 0.6f, thunderFrequency = 0.35f, thunderDistance = 1f, liveliness = 0.4f,
         ),
+        Mix(
+            id = "preset_meer", name = "Regen am Meer", icon = "sea",
+            description = "Wellen, Regen, ein ferner Leuchtturm",
+            volumes = mapOf("waves" to 0.55f, "rain_garden" to 0.55f, "synth_rain" to 0.3f, "wind" to 0.15f), liveliness = 0.5f,
+        ),
+        Mix(
+            id = "preset_sommernacht", name = "Sommernacht", icon = "night",
+            description = "Der Regen lässt nach, die Grillen kommen",
+            volumes = mapOf("rain_soft" to 0.5f, "crickets" to 0.4f, "synth_drips" to 0.2f), liveliness = 0.3f,
+        ),
+        Mix(
+            id = "preset_hafen", name = "Sicherer Hafen", icon = "harbor",
+            description = "Für unruhige Gedanken: gleichmäßig, ohne Überraschungen",
+            volumes = mapOf("synth_rain" to 0.6f, "synth_pink" to 0.35f, "rain_roof" to 0.4f),
+            liveliness = 0.08f, warmth = 0.35f, gentle = true,
+        ),
+    )
+
+    /** Calm rain for the breathing exercise. */
+    val breath = Mix(
+        id = "preset_atem", name = "Atem-Regen", icon = "breath",
+        description = "Der Regen atmet mit dir",
+        volumes = mapOf("rain_roof" to 0.6f, "synth_rain" to 0.35f), liveliness = 0f, warmth = 0.2f, gentle = true,
     )
 
     val default = all.first()

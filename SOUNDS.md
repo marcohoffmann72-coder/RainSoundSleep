@@ -13,7 +13,12 @@ True-Peak ≤ −1 dBFS, Ogg Vorbis q7.
 | rain_garden | [Rain](https://freesound.org/s/524605/) | alex36917 | CC BY |
 | wind | [Wind on bushes …](https://freesound.org/s/711106/) | felix.blume | CC0 |
 | stream | [Relaxing River Sound](https://freesound.org/s/722875/) | IceVFX | CC0 |
+| waves | [Crashing Waves - Pacific Ocean](https://freesound.org/s/817075/) | SecureSubset | CC0 |
+| crickets | [Crickets (close recording)](https://freesound.org/s/476672/) | felix.blume | CC0 |
+| birds | [Forest quiet atmosphere with some birds](https://freesound.org/s/414098/) | felix.blume | CC0 |
 | rain_soft, rain_heavy, rain_tent, rain_umbrella, rain_forest, fireplace, thunder_near_1–3 | Klangsammlung von [Moodist](https://github.com/remvze/moodist) | Pixabay / Freesound | Pixabay-Lizenz bzw. CC0 |
 
 Bezogen über die Open-Source-Projekte omarchy-ambient (CC0-Schnitte), still-sounds, Blanket und Moodist.
-Synthetische Klänge (Endlos-Regen, Regenrinne, tiefes Rauschen, ferne Donner) erzeugt die App in Echtzeit.
+Synthetische Klänge (Endlos-Regen, Regenrinne, tiefes und rosa Rauschen, ferne Donner) erzeugt die App in Echtzeit.
+
+Die Szenenbilder sind generativ gemalt (`tools/art/render.html`, mit Chromium gerendert) und gehören zur App.

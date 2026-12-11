@@ -32,6 +32,11 @@ import androidx.compose.material.icons.rounded.WaterDrop
 import androidx.compose.material.icons.rounded.Waves
 import androidx.compose.material.icons.rounded.Window
 import androidx.compose.material.icons.rounded.Yard
+import androidx.compose.material.icons.rounded.NightsStay
+import androidx.compose.material.icons.rounded.Spa
+import androidx.compose.material.icons.rounded.Equalizer
+import androidx.compose.material.icons.rounded.Tsunami
+import androidx.compose.material.icons.rounded.Park
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -70,10 +75,13 @@ fun mixIcon(key: String): ImageVector = when (key) {
     "moon" -> Icons.Rounded.Bedtime
     "umbrella" -> Icons.Rounded.Umbrella
     "cloud" -> Icons.Rounded.Cloud
+    "sea" -> Icons.Rounded.Waves
+    "night" -> Icons.Rounded.NightsStay
+    "breath", "harbor" -> Icons.Rounded.Spa
     else -> Icons.Rounded.WaterDrop
 }
 
-val mixIconKeys = listOf("rain", "storm", "window", "tent", "fire", "bolt", "home", "moon", "umbrella", "cloud")
+val mixIconKeys = listOf("rain", "storm", "window", "tent", "fire", "bolt", "home", "moon", "umbrella", "cloud", "sea", "night", "breath")
 
 fun layerIcon(id: String): ImageVector = when (id) {
     "rain_roof" -> Icons.Rounded.Roofing
@@ -92,6 +100,10 @@ fun layerIcon(id: String): ImageVector = when (id) {
     "synth_rain" -> Icons.Rounded.AllInclusive
     "synth_drips" -> Icons.Rounded.Opacity
     "synth_brown" -> Icons.Rounded.GraphicEq
+    "synth_pink" -> Icons.Rounded.Equalizer
+    "waves" -> Icons.Rounded.Tsunami
+    "crickets" -> Icons.Rounded.NightsStay
+    "birds" -> Icons.Rounded.Park
     else -> Icons.Rounded.WaterDrop
 }
 
@@ -158,8 +170,16 @@ fun TimerSheet(
     currentRemaining: Long?,
     onDismiss: () -> Unit,
     onSelect: (Int) -> Unit,
+    onSelectUntil: (Int, Int) -> Unit,
 ) {
     var custom by remember { mutableFloatStateOf(45f) }
+    // "bis Uhrzeit": quarter hours from the next one on
+    val base = remember {
+        val now = java.time.LocalTime.now()
+        now.withSecond(0).withNano(0).plusMinutes((15 - now.minute % 15).toLong())
+    }
+    var until by remember { mutableFloatStateOf(4f) }
+    val untilTime = base.plusMinutes(until.roundToInt() * 15L)
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = Rain.Deep) {
         Column(Modifier.padding(horizontal = 24.dp).padding(bottom = 32.dp)) {
             Text("Schlaf-Timer", style = MaterialTheme.typography.titleLarge)
@@ -184,6 +204,14 @@ fun TimerSheet(
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 TextButton(onClick = { onSelect(0) }) { Text("Timer aus") }
                 TextButton(onClick = { onSelect(custom.roundToInt()) }) { Text("${custom.roundToInt()} min starten") }
+            }
+            Spacer(Modifier.height(12.dp))
+            Text("Bis Uhrzeit: %02d:%02d Uhr".format(untilTime.hour, untilTime.minute), style = MaterialTheme.typography.titleMedium)
+            Slider(value = until, onValueChange = { until = it }, valueRange = 0f..47f, steps = 46)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                TextButton(onClick = { onSelectUntil(untilTime.hour, untilTime.minute) }) {
+                    Text("Bis %02d:%02d Uhr".format(untilTime.hour, untilTime.minute))
+                }
             }
         }
     }

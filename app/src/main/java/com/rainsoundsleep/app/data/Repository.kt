@@ -18,6 +18,22 @@ class Repository(private val context: Context) {
         val settings = stringPreferencesKey("settings")
         val sessions = stringPreferencesKey("sessions")
         val current = stringPreferencesKey("current_mix")
+        val ratings = stringPreferencesKey("ratings")
+        val worries = stringPreferencesKey("worries")
+    }
+
+    val ratings: Flow<List<SleepRating>> = context.store.data.map { SleepRating.listFromJson(it[K.ratings]) }.distinctUntilChanged()
+    val worries: Flow<List<Worry>> = context.store.data.map { Worry.listFromJson(it[K.worries]) }.distinctUntilChanged()
+
+    suspend fun addRating(r: SleepRating) {
+        context.store.edit {
+            val list = SleepRating.listFromJson(it[K.ratings]).filterNot { x -> x.night == r.night } + r
+            it[K.ratings] = SleepRating.listToJson(list.takeLast(400))
+        }
+    }
+
+    suspend fun updateWorries(transform: (List<Worry>) -> List<Worry>) {
+        context.store.edit { it[K.worries] = Worry.listToJson(transform(Worry.listFromJson(it[K.worries]))) }
     }
 
     val favorites: Flow<List<Mix>> = context.store.data.map { Mix.listFromJson(it[K.favorites]) }.distinctUntilChanged()
@@ -52,6 +68,6 @@ class Repository(private val context: Context) {
     }
 
     suspend fun clearSessions() {
-        context.store.edit { it.remove(K.sessions) }
+        context.store.edit { it.remove(K.sessions); it.remove(K.ratings) }
     }
 }

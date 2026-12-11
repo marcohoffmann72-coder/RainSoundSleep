@@ -16,6 +16,12 @@ data class Mix(
     val indoor: Float = 0f,
     val liveliness: Float = 0.5f,
     val description: String = "",
+    /** Tone −1 bright … +1 warm. */
+    val warmth: Float = 0f,
+    /** Anxiety-friendly: no thunder, softened transients. */
+    val gentle: Boolean = false,
+    /** Quieter and darker towards the end of the sleep timer. */
+    val windDown: Boolean = false,
 ) {
     val activeLayerCount: Int get() = volumes.count { it.value > 0.001f }
 
@@ -25,7 +31,8 @@ data class Mix(
         val keys = volumes.keys + o.volumes.keys
         return keys.all { close(volumes[it] ?: 0f, o.volumes[it] ?: 0f) } && thunderOn == o.thunderOn &&
             (!thunderOn || (close(thunderLevel, o.thunderLevel) && close(thunderFrequency, o.thunderFrequency) &&
-                close(thunderDistance, o.thunderDistance))) && close(indoor, o.indoor) && close(liveliness, o.liveliness)
+                close(thunderDistance, o.thunderDistance))) && close(indoor, o.indoor) && close(liveliness, o.liveliness) &&
+            close(warmth, o.warmth) && gentle == o.gentle && windDown == o.windDown
     }
 
     fun toJson(): JSONObject = JSONObject().apply {
@@ -34,6 +41,7 @@ data class Mix(
         put("thunderOn", thunderOn); put("thunderLevel", thunderLevel.toDouble())
         put("thunderFrequency", thunderFrequency.toDouble()); put("thunderDistance", thunderDistance.toDouble())
         put("indoor", indoor.toDouble()); put("liveliness", liveliness.toDouble())
+        put("warmth", warmth.toDouble()); put("gentle", gentle); put("windDown", windDown)
     }
 
     companion object {
@@ -53,6 +61,9 @@ data class Mix(
                 thunderDistance = o.optDouble("thunderDistance", 0.5).toFloat(),
                 indoor = o.optDouble("indoor", 0.0).toFloat(),
                 liveliness = o.optDouble("liveliness", 0.5).toFloat(),
+                warmth = o.optDouble("warmth", 0.0).toFloat(),
+                gentle = o.optBoolean("gentle", false),
+                windDown = o.optBoolean("windDown", false),
             )
         }
 
@@ -80,12 +91,13 @@ data class Settings(
     val sleepClock: Boolean = true,
     val sleepDim: Boolean = true,
     val masterVolume: Float = 1f,
+    val showLightning: Boolean = true,
 ) {
     fun toJson(): String = JSONObject().apply {
         put("fadeInSec", fadeInSec); put("fadeOutSec", fadeOutSec); put("defaultTimerMin", defaultTimerMin)
         put("closeAppOnTimerEnd", closeAppOnTimerEnd); put("pauseOnNoisy", pauseOnNoisy)
         put("mixWithOthers", mixWithOthers); put("sleepClock", sleepClock); put("sleepDim", sleepDim)
-        put("masterVolume", masterVolume.toDouble())
+        put("masterVolume", masterVolume.toDouble()); put("showLightning", showLightning)
     }.toString()
 
     companion object {
@@ -104,6 +116,7 @@ data class Settings(
                     sleepClock = o.optBoolean("sleepClock", d.sleepClock),
                     sleepDim = o.optBoolean("sleepDim", d.sleepDim),
                     masterVolume = o.optDouble("masterVolume", 1.0).toFloat(),
+                    showLightning = o.optBoolean("showLightning", true),
                 )
             } catch (_: Exception) {
                 Settings()
@@ -125,6 +138,50 @@ data class Session(val start: Long, val minutes: Float, val mixName: String) {
                 List(a.length()) {
                     val o = a.getJSONObject(it)
                     Session(o.getLong("s"), o.getDouble("m").toFloat(), o.optString("n"))
+                }
+            } catch (_: Exception) {
+                emptyList()
+            }
+        }
+    }
+}
+
+/** Morning check-in: how was the night (1–5) after listening to [mixName]. */
+data class SleepRating(val night: Long, val rating: Int, val mixName: String) {
+    companion object {
+        fun listToJson(l: List<SleepRating>): String = JSONArray().apply {
+            l.forEach { put(JSONObject().put("n", it.night).put("r", it.rating).put("m", it.mixName)) }
+        }.toString()
+
+        fun listFromJson(s: String?): List<SleepRating> {
+            if (s.isNullOrBlank()) return emptyList()
+            return try {
+                val a = JSONArray(s)
+                List(a.length()) {
+                    val o = a.getJSONObject(it)
+                    SleepRating(o.getLong("n"), o.getInt("r"), o.optString("m"))
+                }
+            } catch (_: Exception) {
+                emptyList()
+            }
+        }
+    }
+}
+
+/** "Sorgen ablegen": a thought written down before sleeping. */
+data class Worry(val id: Long, val text: String, val done: Boolean = false) {
+    companion object {
+        fun listToJson(l: List<Worry>): String = JSONArray().apply {
+            l.forEach { put(JSONObject().put("i", it.id).put("t", it.text).put("d", it.done)) }
+        }.toString()
+
+        fun listFromJson(s: String?): List<Worry> {
+            if (s.isNullOrBlank()) return emptyList()
+            return try {
+                val a = JSONArray(s)
+                List(a.length()) {
+                    val o = a.getJSONObject(it)
+                    Worry(o.getLong("i"), o.getString("t"), o.optBoolean("d"))
                 }
             } catch (_: Exception) {
                 emptyList()

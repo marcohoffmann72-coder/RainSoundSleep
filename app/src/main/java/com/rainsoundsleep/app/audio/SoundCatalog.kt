@@ -6,7 +6,7 @@ enum class LayerCategory(val title: String) {
     SYNTH("Synthese – endlos & ohne Wiederholung"),
 }
 
-enum class LayerKind { RECORDING, SYNTH_RAIN, SYNTH_DRIPS, SYNTH_BROWN }
+enum class LayerKind { RECORDING, SYNTH_RAIN, SYNTH_DRIPS, SYNTH_BROWN, SYNTH_PINK }
 
 /**
  * @param calibrationDb brings every recording to the same perceived loudness (measured EBU R128, see tools/).
@@ -38,10 +38,14 @@ object SoundCatalog {
         LayerDef("wind", "Wind", "Wind in Büschen und Zweigen.", LayerCategory.AMBIENCE, calibrationDb = 0f),
         LayerDef("fireplace", "Kaminfeuer", "Knisterndes Feuer im Raum.", LayerCategory.AMBIENCE, calibrationDb = 8f, inside = true),
         LayerDef("stream", "Bach", "Ein kleiner Bach, der vom Regen anschwillt.", LayerCategory.AMBIENCE, calibrationDb = 0f),
+        LayerDef("waves", "Meeresrauschen", "Wellen an einer Pazifikküste.", LayerCategory.AMBIENCE, calibrationDb = 0f),
+        LayerDef("crickets", "Grillen", "Sommernacht, wenn der Regen nachlässt.", LayerCategory.AMBIENCE, calibrationDb = -7f),
+        LayerDef("birds", "Morgenvögel", "Stiller Wald am Morgen mit einzelnen Vögeln.", LayerCategory.AMBIENCE, calibrationDb = -4f),
 
         LayerDef("synth_rain", "Endlos-Regen", "In Echtzeit erzeugter Regen nach dem Spektrum echter Aufnahmen – wiederholt sich nie.", LayerCategory.SYNTH, LayerKind.SYNTH_RAIN),
         LayerDef("synth_drips", "Tropfende Regenrinne", "Einzelne Tropfen fallen in eine Pfütze.", LayerCategory.SYNTH, LayerKind.SYNTH_DRIPS),
         LayerDef("synth_brown", "Tiefes Rauschen", "Weiches braunes Rauschen – überdeckt Störgeräusche.", LayerCategory.SYNTH, LayerKind.SYNTH_BROWN),
+        LayerDef("synth_pink", "Rosa Rauschen", "Gleichmäßig wie Landregen. In Studien mit tieferem Schlaf verbunden.", LayerCategory.SYNTH, LayerKind.SYNTH_PINK),
     )
 
     val byId = layers.associateBy { it.id }

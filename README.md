@@ -10,16 +10,28 @@ Updates lassen sich direkt über die vorhandene Version installieren (fester Sig
 ## Funktionen
 - **Eigene Klang-Engine** (48 kHz, Float, Stereo): Aufnahmen werden als endlose Textur abgespielt –
   lange zufällige Ausschnitte mit Equal-Power-Überblendung, dadurch keine hörbare Loop-Wiederholung.
-- **10 Regenarten** (Ziegeldach, Fenster, Gewitterregen, Zelt, Wald, Schirm, …) + Wind, Kaminfeuer, Bach.
-- **Synthese**: Endlos-Regen (Spektrum an echten Aufnahmen gemessen), tropfende Regenrinne, tiefes Rauschen.
+- **Sofortiger Start**: Aufnahmen werden gestreamt dekodiert (Regen klingt nach ~0,1 s), der letzte Mix wird
+  schon beim App-Start vorgeladen, Donner lädt getrennt im Hintergrund.
+- **10 Regenarten** (Ziegeldach, Fenster, Gewitterregen, Zelt, Wald, Schirm, …) + Wind, Kaminfeuer, Bach,
+  Meer, Grillen, Morgenvögel.
+- **Synthese**: Endlos-Regen (Spektrum an echten Aufnahmen gemessen), tropfende Regenrinne, tiefes und rosa Rauschen.
+- **Redesign mit Regenbildern**: jede Szene hat ein eigenes Bild; auf der Startseite fällt animierter Regen
+  darüber und bei Gewitter blitzt es – *vor* dem Donner, mit realistischer Verzögerung je nach Entfernung.
+- **Ruhe-Bereich** gegen Unruhe und Schlafprobleme: Atem-Regen (Regen schwillt mit dem Atem an und ab;
+  Kohärenz, 4-6, 4-7-8, Box), Panik-SOS, Programme (Gedankenkarussell, Einschlafhilfe, Durchschlafen,
+  Ohrgeräusche), „Sorgen ablegen“ und Forschungskarten mit Quellen.
+- **Klangfarbe**, **Sanft-Modus** (Kompressor gegen Lautstärkespitzen) und **Einschlaf-Kurve**
+  (über die Timer-Dauer leiser und dunkler).
+- **Schlaftagebuch**: morgens ein Tipp „Wie hast du geschlafen?“ – zeigt, nach welchem Regen du am besten schläfst.
+- **App-Shortcuts** (Icon gedrückt halten): Gewitternacht, Tiefschlaf, Atem-Regen.
 - **Gewitter**: 9 echte Donner + synthetisches Grollen, jeder Einschlag neu variiert (Entfernungsfilter,
   Tonhöhe, Panorama, Landschaftshall), Gewitterzellen, Regen schwillt nach nahem Donner an.
   Regler für Lautstärke, Häufigkeit, Entfernung, „Donner jetzt“.
 - **Perspektive** Draußen ↔ Drinnen (dämpft alles außer dem Kamin), **Lebendigkeit** (natürliche Regenwellen).
-- **Schlaf-Timer** mit einstellbarem Ausblenden; am Ende wird die Wiedergabe gestoppt und die App geschlossen.
+- **Schlaf-Timer** (Dauer oder „bis Uhrzeit“) mit einstellbarem Ausblenden; am Ende wird die Wiedergabe gestoppt und die App geschlossen.
   „+15 min“ direkt aus der Benachrichtigung.
 - **Schlafmodus**: schwarzer Bildschirm, minimale Helligkeit, gedimmte wandernde Uhr (OLED-schonend).
-- **Favoriten**, 10 Szenen, **Dashboard** mit Statistik (Heute, 7 Tage, Serie, Wochen-Diagramm).
+- **Favoriten**, 13 Szenen, **Dashboard** mit Statistik (Heute, 7 Tage, Serie, Wochen-Diagramm).
 - Läuft im Hintergrund (Foreground-Service), Sperrbildschirm-Steuerung, Audio-Fokus (Anrufe),
   Pause beim Trennen von Kopfhörern, Limiter gegen Übersteuerung.
 

@@ -11,6 +11,8 @@ import android.os.PowerManager
 import android.os.SystemClock
 import androidx.core.content.ContextCompat
 import com.rainsoundsleep.app.audio.AudioEngine
+import com.rainsoundsleep.app.audio.LayerKind
+import com.rainsoundsleep.app.audio.SoundCatalog
 import com.rainsoundsleep.app.data.Mix
 import com.rainsoundsleep.app.data.Presets
 import com.rainsoundsleep.app.data.Repository
@@ -38,7 +40,26 @@ data class PlayerState(
     val fadingOut: Boolean = false,
     /** Minutes listened in the running session. */
     val sessionMinutes: Float = 0f,
+    /** Breathing exercise ("Atem-Regen") running, with remaining time. */
+    val breathing: Boolean = false,
+    val breathRemainingMs: Long = 0,
+    val breathTotalMs: Long = 0,
+    val breathPatternName: String = "",
 )
+
+/** A breathing rhythm: seconds for inhale, hold, exhale, hold. */
+data class BreathPattern(val name: String, val subtitle: String, val seconds: FloatArray) {
+    val perMinute: Float get() = 60f / seconds.sum()
+
+    companion object {
+        val all = listOf(
+            BreathPattern("Kohärenz", "5 s ein · 5 s aus – etwa 6 Atemzüge pro Minute", floatArrayOf(5f, 0f, 5f, 0f)),
+            BreathPattern("Entspannt", "4 s ein · 6 s aus – langes Ausatmen beruhigt", floatArrayOf(4f, 0f, 6f, 0f)),
+            BreathPattern("4-7-8", "4 s ein · 7 s halten · 8 s aus – zum Einschlafen", floatArrayOf(4f, 7f, 8f, 0f)),
+            BreathPattern("Box", "4 · 4 · 4 · 4 – Fokus bei Anspannung", floatArrayOf(4f, 4f, 4f, 4f)),
+        )
+    }
+}
 
 /**
  * The single place that controls playback. Lives as long as the process; the UI, the notification and
@@ -62,6 +83,12 @@ class PlaybackController(
     private val _finish = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     val finishRequests: SharedFlow<Unit> = _finish
 
+    /** Lightning flashes (intensity 0..1). The thunder follows after a distance dependent delay. */
+    private val _lightning = MutableSharedFlow<Float>(extraBufferCapacity = 4)
+    val lightning: SharedFlow<Float> = _lightning
+
+    private var breathEndAt: Long? = null
+
     @Volatile var settings: Settings = Settings()
         private set
 
@@ -80,6 +107,9 @@ class PlaybackController(
     var service: PlaybackService? = null
 
     init {
+        engine.mixer.onLightning = { strength, distance ->
+            _lightning.tryEmit((strength * (1f - 0.75f * distance)).coerceIn(0.1f, 1f))
+        }
         scope.launch {
             repo.settings.collect { s ->
                 settings = s
@@ -91,6 +121,8 @@ class PlaybackController(
             if (saved != null && !_state.value.isPlaying) {
                 _state.update { it.copy(mix = saved) }
             }
+            // start decoding the last mix right away, so "play" is instant
+            engine.store.prefetch(recordingsOf(_state.value.mix))
         }
     }
 
@@ -152,6 +184,8 @@ class PlaybackController(
         timerEndAt = null
         timerPausedRemaining = null
         timerChosen = false
+        stopBreathing()
+        engine.mixer.windDown = 0f
         engine.stop()
         engine.store.clear()
         releaseWakeLock()
@@ -169,11 +203,15 @@ class PlaybackController(
         m.setVolumes(mix.volumes)
         m.indoor = mix.indoor
         m.liveliness = mix.liveliness
+        m.warmth = mix.warmth
+        m.gentle = mix.gentle
+        if (!mix.windDown) m.windDown = 0f
         m.thunder.level = mix.thunderLevel
         m.thunder.frequency = mix.thunderFrequency
         m.thunder.distance = mix.thunderDistance
         if (mix.thunderOn && !m.thunder.enabled) m.thunder.resetSchedule()
         m.thunder.enabled = mix.thunderOn
+        engine.store.prefetch(recordingsOf(mix))
         _state.update { it.copy(mix = mix) }
         if (persist) {
             saveJob?.cancel()
@@ -183,6 +221,37 @@ class PlaybackController(
             }
         }
     }
+
+    private fun recordingsOf(mix: Mix): List<String> =
+        mix.volumes.filter { it.value > 0.001f && SoundCatalog.byId[it.key]?.kind == LayerKind.RECORDING }
+            .entries.sortedByDescending { it.value }.map { it.key }
+
+    // ------------------------------------------------------------------ breathing
+
+    /** Starts the breathing exercise: the rain swells while breathing in and softens while breathing out. */
+    fun startBreathing(pattern: BreathPattern, minutes: Int) {
+        val m = engine.mixer
+        val mix = _state.value.mix
+        // a storm is not a good companion for a breathing exercise
+        if (mix.thunderOn || mix.activeLayerCount == 0) play(Presets.breath)
+        else if (!_state.value.isPlaying) play()
+        m.breathPattern = pattern.seconds.copyOf()
+        m.restartBreath()
+        m.breathOn = true
+        val ms = minutes * 60_000L
+        breathEndAt = SystemClock.elapsedRealtime() + ms
+        _state.update { it.copy(breathing = true, breathRemainingMs = ms, breathTotalMs = ms, breathPatternName = pattern.name) }
+        ensureTicking()
+    }
+
+    fun stopBreathing() {
+        engine.mixer.breathOn = false
+        breathEndAt = null
+        _state.update { it.copy(breathing = false, breathRemainingMs = 0) }
+    }
+
+    /** Stage 0 inhale, 1 hold, 2 exhale, 3 hold and progress within it; read by the UI every frame. */
+    fun breathPhase(): Pair<Int, Float> = engine.mixer.breathStage to engine.mixer.breathProgress
 
     fun strikeThunder() {
         if (!_state.value.isPlaying) return
@@ -202,10 +271,23 @@ class PlaybackController(
             timerEndAt = null
             timerPausedRemaining = null
             cancelFadeOut()
+            engine.mixer.windDown = 0f
             _state.update { it.copy(timerRemainingMs = null, timerTotalMs = 0) }
             return
         }
         startTimer(minutes * 60_000L)
+    }
+
+    /** Timer that ends at a clock time (tomorrow if the time has already passed today). */
+    fun setTimerUntil(hour: Int, minute: Int) {
+        timerChosen = true
+        val now = java.util.Calendar.getInstance()
+        val target = (now.clone() as java.util.Calendar).apply {
+            set(java.util.Calendar.HOUR_OF_DAY, hour); set(java.util.Calendar.MINUTE, minute)
+            set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0)
+            if (!after(now)) add(java.util.Calendar.DAY_OF_MONTH, 1)
+        }
+        startTimer(target.timeInMillis - now.timeInMillis)
     }
 
     fun addTime(minutes: Int) {
@@ -248,6 +330,10 @@ class PlaybackController(
     }
 
     private fun tick() {
+        breathEndAt?.let { end ->
+            val left = end - SystemClock.elapsedRealtime()
+            if (left <= 0) stopBreathing() else _state.update { it.copy(breathRemainingMs = left) }
+        }
         val st = _state.value
         val end = timerEndAt
         val sessionMin = (sessionMs + (playingSince?.let { SystemClock.elapsedRealtime() - it } ?: 0L)) / 60000f
@@ -261,6 +347,11 @@ class PlaybackController(
             if (remaining <= fadeMs && !st.fadingOut) {
                 engine.mixer.fadeTo(0f, remaining / 1000f)
                 _state.update { it.copy(fadingOut = true) }
+            }
+            // "Einschlaf-Kurve": over the timer the sound gets quieter and darker
+            if (st.mix.windDown && st.timerTotalMs > 0) {
+                val p = 1f - remaining.toFloat() / st.timerTotalMs
+                engine.mixer.windDown = ((p - 0.15f) / 0.85f).coerceIn(0f, 1f)
             }
             _state.update { it.copy(timerRemainingMs = remaining, sessionMinutes = sessionMin) }
         } else {

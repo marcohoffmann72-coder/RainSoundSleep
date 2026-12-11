@@ -56,7 +56,18 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.material.icons.rounded.SelfImprovement
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.sp
 import com.rainsoundsleep.app.data.Mix
+import com.rainsoundsleep.app.data.Settings
+import com.rainsoundsleep.app.data.SleepJournal
+import com.rainsoundsleep.app.data.SleepRating
 import com.rainsoundsleep.app.data.Presets
 import com.rainsoundsleep.app.data.Stats
 import com.rainsoundsleep.app.data.formatMinutes
@@ -68,32 +79,38 @@ fun DashboardScreen(
     player: PlayerState,
     favorites: List<Mix>,
     stats: Stats,
+    settings: Settings,
+    pendingRating: String?,
+    ratings: List<SleepRating>,
     vm: MainViewModel,
     onOpenTimer: () -> Unit,
     onSleepMode: () -> Unit,
     onOpenMixer: () -> Unit,
+    onOpenCalm: () -> Unit,
 ) {
-    LazyColumn(
-        Modifier.fillMaxSize(),
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 24.dp),
-    ) {
-        item { Greeting() }
-        item { PlayerCard(player, favorites, vm, onOpenTimer, onSleepMode, onOpenMixer) }
-        item { QuickTimers(player, vm) }
+    val pad = Modifier.padding(horizontal = 20.dp)
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
+        item { Hero(player, favorites, settings, vm, onOpenTimer, onSleepMode, onOpenMixer) }
+        item { QuickTimers(player, vm, pad) }
+        if (pendingRating != null) item { MorningCard(pendingRating, vm, pad) }
+        item { CalmTeaser(pad, onOpenCalm) }
         if (favorites.isNotEmpty()) {
-            item { SectionTitle("Deine Favoriten") }
+            item { SectionTitle("Deine Favoriten", pad) }
             item {
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                LazyRow(
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    contentPadding = PaddingValues(horizontal = 20.dp),
+                ) {
                     items(favorites, key = { it.id }) { f ->
-                        FavoriteChip(f, active = player.isPlaying && player.mix.id == f.id) { vm.play(f) }
+                        FavoriteTile(f, active = player.isPlaying && player.mix.id == f.id) { vm.play(f) }
                     }
                 }
             }
         }
-        item { SectionTitle("Szenen") }
+        item { SectionTitle("Szenen", pad) }
         val rows = Presets.all.chunked(2)
         items(rows.size) { i ->
-            Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(pad.fillMaxWidth().padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 rows[i].forEach { p ->
                     SceneCard(
                         p, Modifier.weight(1f),
@@ -106,124 +123,199 @@ fun DashboardScreen(
                 if (rows[i].size == 1) Spacer(Modifier.weight(1f))
             }
         }
-        item { SectionTitle("Deine Nächte") }
-        item { StatsCard(stats) }
-        item { TipCard() }
+        item { SectionTitle("Deine Nächte", pad) }
+        item { StatsCard(stats, ratings, pad) }
+        item { TipCard(pad) }
     }
 }
 
-@Composable
-private fun Greeting() {
-    val h = LocalTime.now().hour
-    val text = when (h) {
-        in 5..10 -> "Guten Morgen"
-        in 11..16 -> "Zeit zum Entspannen"
-        in 17..21 -> "Guten Abend"
-        else -> "Gute Nacht"
-    }
-    Column(Modifier.padding(top = 8.dp, bottom = 16.dp)) {
-        Text(text, style = MaterialTheme.typography.displaySmall)
-        Text("Regen an, Bildschirm aus, loslassen.", style = MaterialTheme.typography.bodyLarge, color = Rain.TextDim)
-    }
+private fun greeting(): String = when (LocalTime.now().hour) {
+    in 5..10 -> "Guten Morgen"
+    in 11..16 -> "Zeit zum Entspannen"
+    in 17..21 -> "Guten Abend"
+    else -> "Gute Nacht"
 }
 
+/** Full-bleed scene picture of the current mix with animated rain, lightning and the player. */
 @Composable
-private fun PlayerCard(
+private fun Hero(
     player: PlayerState,
     favorites: List<Mix>,
+    settings: Settings,
     vm: MainViewModel,
     onOpenTimer: () -> Unit,
     onSleepMode: () -> Unit,
     onOpenMixer: () -> Unit,
 ) {
-    val glow by animateColorAsState(if (player.isPlaying) Rain.Drop.copy(alpha = 0.35f) else Rain.Line, label = "glow")
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .clip(CardShape)
-            .background(Brush.verticalGradient(listOf(Color(0xFF15264A), Color(0xFF0C1528))))
-            .border(1.dp, glow, CardShape)
-    ) {
-        RainCanvas(Modifier.matchParentSize(), playing = player.isPlaying, density = 60)
-        Column(Modifier.padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(mixIcon(player.mix.icon), null, tint = Rain.DropSoft, modifier = Modifier.size(20.dp))
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    player.mix.name, style = MaterialTheme.typography.titleLarge, maxLines = 1,
-                    overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false)
-                )
-                val fav = vm.isFavorite(player.mix, favorites)
-                IconButton(onClick = { vm.toggleFavorite(player.mix) }) {
-                    Icon(
-                        if (fav) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-                        contentDescription = "Favorit", tint = if (fav) Color(0xFFFF8FA3) else Rain.TextDim
-                    )
-                }
-            }
-            Text(
-                describe(player.mix), style = MaterialTheme.typography.bodyMedium, color = Rain.TextDim,
-                maxLines = 1, overflow = TextOverflow.Ellipsis
-            )
-            Spacer(Modifier.height(18.dp))
+    Box(Modifier.fillMaxWidth().height(560.dp)) {
+        SceneArt(artKeyFor(player.mix), Modifier.matchParentSize(), dim = if (player.isPlaying) 0f else 0.15f)
+        RainCanvas(Modifier.matchParentSize(), playing = player.isPlaying, density = 90, color = Color(0xFFCFE0FF))
+        LightningOverlay(vm.lightning, enabled = settings.showLightning && player.isPlaying, modifier = Modifier.matchParentSize())
+        // top scrim for the status bar and the greeting
+        Box(
+            Modifier.fillMaxWidth().height(170.dp)
+                .background(Brush.verticalGradient(listOf(Color(0xAA050912), Color.Transparent)))
+        )
+        Column(Modifier.statusBarsPadding().padding(horizontal = 20.dp, vertical = 14.dp)) {
+            Text(greeting(), style = MaterialTheme.typography.displaySmall, color = Color.White)
+            Text("Regen an, Bildschirm aus, loslassen.", style = MaterialTheme.typography.bodyLarge, color = Color(0xFFC9D4E8))
+        }
 
-            val scale by animateFloatAsState(if (player.isPlaying) 1f else 0.94f, label = "scale")
-            Box(
-                Modifier
-                    .size(108.dp * scale)
-                    .clip(CircleShape)
-                    .background(Brush.radialGradient(listOf(Rain.DropSoft, Rain.Drop)))
-                    .clickable { vm.toggle() },
-                contentAlignment = Alignment.Center,
+        Column(
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            val glow by animateColorAsState(if (player.isPlaying) Rain.Drop.copy(alpha = 0.55f) else Rain.GlassLine, label = "glow")
+            Column(
+                Modifier.fillMaxWidth().clip(CardShape).background(Rain.Glass).border(1.dp, glow, CardShape)
+                    .padding(horizontal = 18.dp, vertical = 16.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Icon(
-                    if (player.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                    contentDescription = if (player.isPlaying) "Pause" else "Abspielen",
-                    tint = Color(0xFF04122B), modifier = Modifier.size(56.dp)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            if (player.isPlaying) "Läuft gerade" else "Bereit", style = MaterialTheme.typography.labelLarge,
+                            color = if (player.isPlaying) Rain.DropSoft else Rain.TextDim,
+                        )
+                        Text(
+                            player.mix.name, style = MaterialTheme.typography.headlineSmall, maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            describe(player.mix), style = MaterialTheme.typography.bodyMedium, color = Rain.TextDim,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    val fav = vm.isFavorite(player.mix, favorites)
+                    IconButton(onClick = { vm.toggleFavorite(player.mix) }) {
+                        Icon(
+                            if (fav) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                            contentDescription = "Favorit", tint = if (fav) Color(0xFFFF8FA3) else Rain.TextDim,
+                        )
+                    }
+                }
+                Spacer(Modifier.height(14.dp))
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    RoundAction(Icons.Rounded.Timer, "Timer", onOpenTimer)
+                    Spacer(Modifier.weight(1f))
+                    val scale by animateFloatAsState(if (player.isPlaying) 1f else 0.94f, label = "scale")
+                    Box(
+                        Modifier.size(84.dp * scale).clip(CircleShape)
+                            .background(Brush.radialGradient(listOf(Color.White, Rain.DropSoft)))
+                            .clickable { vm.toggle() },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            if (player.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                            contentDescription = if (player.isPlaying) "Pause" else "Abspielen",
+                            tint = Color(0xFF04122B), modifier = Modifier.size(46.dp),
+                        )
+                    }
+                    Spacer(Modifier.weight(1f))
+                    RoundAction(Icons.Rounded.Bedtime, "Schlafmodus", onSleepMode)
+                }
+                Spacer(Modifier.height(12.dp))
+                val timer = player.timerRemainingMs
+                Text(
+                    when {
+                        timer != null && player.fadingOut -> "Blendet sanft aus … ${formatClock(timer)}"
+                        timer != null -> "Schlaf-Timer ${formatClock(timer)}" +
+                            if (player.mix.windDown) " · Einschlaf-Kurve" else ""
+                        player.isPlaying -> "Ohne Timer · ${formatMinutes(player.sessionMinutes)}"
+                        else -> "Tippe auf Play – der Regen beginnt sofort"
+                    },
+                    style = MaterialTheme.typography.titleMedium,
+                    color = if (timer != null) Rain.Text else Rain.TextDim,
                 )
-            }
-            Spacer(Modifier.height(14.dp))
-            val timer = player.timerRemainingMs
-            Text(
-                when {
-                    timer != null && player.fadingOut -> "Blendet aus … ${formatClock(timer)}"
-                    timer != null -> "Timer: ${formatClock(timer)}"
-                    player.isPlaying -> "Läuft ohne Timer · ${formatMinutes(player.sessionMinutes)}"
-                    else -> "Tippe zum Starten"
-                },
-                style = MaterialTheme.typography.titleMedium,
-                color = if (timer != null) Rain.Text else Rain.TextDim,
-            )
-            if (timer != null && player.timerTotalMs > 0) {
-                Spacer(Modifier.height(8.dp))
-                val p = (timer.toFloat() / player.timerTotalMs).coerceIn(0f, 1f)
-                Box(Modifier.fillMaxWidth(0.6f).height(4.dp).clip(RoundedCornerShape(2.dp)).background(Rain.Line)) {
-                    Box(Modifier.fillMaxWidth(p).height(4.dp).background(Rain.Drop))
+                if (timer != null && player.timerTotalMs > 0) {
+                    Spacer(Modifier.height(8.dp))
+                    val p = (timer.toFloat() / player.timerTotalMs).coerceIn(0f, 1f)
+                    Box(Modifier.fillMaxWidth(0.7f).height(4.dp).clip(RoundedCornerShape(2.dp)).background(Rain.Line)) {
+                        Box(Modifier.fillMaxWidth(p).height(4.dp).background(Rain.Drop))
+                    }
                 }
-            }
-            Spacer(Modifier.height(16.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilledTonalButton(onClick = onOpenTimer) {
-                    Icon(Icons.Rounded.Timer, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Timer")
-                }
-                FilledTonalButton(onClick = onSleepMode) {
-                    Icon(Icons.Rounded.Bedtime, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Schlafmodus")
-                }
-                if (player.isPlaying || player.timerRemainingMs != null) {
-                    FilledTonalButton(onClick = { vm.stop() }) {
-                        Icon(Icons.Rounded.Stop, "Beenden", Modifier.size(18.dp))
+                Row(horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = onOpenMixer) {
+                        Icon(Icons.Rounded.Tune, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Anpassen")
+                    }
+                    if (player.mix.thunderOn && player.isPlaying) {
+                        TextButton(onClick = { vm.strike() }) {
+                            Icon(Icons.Rounded.Bolt, null, Modifier.size(18.dp), tint = Rain.Bolt)
+                            Spacer(Modifier.width(6.dp)); Text("Donner", color = Rain.Bolt)
+                        }
+                    }
+                    if (player.isPlaying || player.timerRemainingMs != null) {
+                        TextButton(onClick = { vm.stop() }) {
+                            Icon(Icons.Rounded.Stop, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Beenden")
+                        }
                     }
                 }
             }
-            if (player.mix.thunderOn && player.isPlaying) {
-                Spacer(Modifier.height(4.dp))
-                androidx.compose.material3.TextButton(onClick = { vm.strike() }) {
-                    Icon(Icons.Rounded.Bolt, null, Modifier.size(18.dp), tint = Rain.Bolt)
-                    Spacer(Modifier.width(6.dp))
-                    Text("Donner jetzt", color = Rain.Bolt)
+        }
+    }
+}
+
+@Composable
+private fun RoundAction(icon: ImageVector, label: String, onClick: () -> Unit) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(84.dp)) {
+        Box(
+            Modifier.size(48.dp).clip(CircleShape).background(Color(0x33FFFFFF)).clickable(onClick = onClick),
+            contentAlignment = Alignment.Center,
+        ) { Icon(icon, label, tint = Color.White) }
+        Text(label, style = MaterialTheme.typography.bodyMedium, color = Rain.TextDim, modifier = Modifier.padding(top = 4.dp))
+    }
+}
+
+/** "Wie hast du geschlafen?" – one tap in the morning, later shows which sounds help most. */
+@Composable
+private fun MorningCard(mixName: String, vm: MainViewModel, modifier: Modifier) {
+    val faces = listOf("😣", "🙁", "😐", "🙂", "😴")
+    val labels = listOf("Schlecht", "Mäßig", "Okay", "Gut", "Tief & fest")
+    Surface(
+        shape = CardShape, color = Color(0xFF16243F),
+        border = BorderStroke(1.dp, Rain.Drop.copy(alpha = 0.4f)), modifier = modifier.padding(top = 16.dp),
+    ) {
+        Column(Modifier.fillMaxWidth().padding(18.dp)) {
+            Text("Wie hast du geschlafen?", style = MaterialTheme.typography.titleMedium)
+            Text(
+                "Mit „$mixName“. Ein Tipp genügt – so zeigt dir die App mit der Zeit, welcher Regen dir am besten hilft.",
+                style = MaterialTheme.typography.bodyMedium, color = Rain.TextDim,
+            )
+            Spacer(Modifier.height(12.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                faces.forEachIndexed { i, f ->
+                    Column(
+                        Modifier.clip(RoundedCornerShape(14.dp)).clickable { vm.rateNight(i + 1, mixName) }
+                            .padding(horizontal = 6.dp, vertical = 6.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Text(f, fontSize = 30.sp)
+                        Text(labels[i], style = MaterialTheme.typography.bodyMedium, color = Rain.TextDim, fontSize = 11.sp)
+                    }
                 }
             }
-            androidx.compose.material3.TextButton(onClick = onOpenMixer) { Text("Klang anpassen im Mixer") }
+        }
+    }
+}
+
+@Composable
+private fun CalmTeaser(modifier: Modifier, onOpenCalm: () -> Unit) {
+    Surface(
+        onClick = onOpenCalm, shape = CardShape, color = Color.Transparent,
+        border = BorderStroke(1.dp, Rain.Calm.copy(alpha = 0.35f)), modifier = modifier.padding(top = 16.dp),
+    ) {
+        Box(Modifier.fillMaxWidth().height(110.dp)) {
+            SceneArt("breath", Modifier.matchParentSize(), fadeBottom = false, dim = 0.35f)
+            Row(Modifier.fillMaxSize().padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Unruhig? Gedanken kreisen?", style = MaterialTheme.typography.titleMedium, color = Color.White)
+                    Text(
+                        "Atem-Regen, Sorgen ablegen und Programme gegen Grübeln",
+                        style = MaterialTheme.typography.bodyMedium, color = Color(0xFFD5E2F0),
+                    )
+                }
+                Icon(Icons.Rounded.SelfImprovement, null, tint = Rain.Calm, modifier = Modifier.size(34.dp))
+            }
         }
     }
 }
@@ -238,9 +330,9 @@ private fun describe(mix: Mix): String {
 }
 
 @Composable
-private fun QuickTimers(player: PlayerState, vm: MainViewModel) {
+private fun QuickTimers(player: PlayerState, vm: MainViewModel, modifier: Modifier) {
     Row(
-        Modifier.fillMaxWidth().padding(top = 12.dp),
+        modifier.fillMaxWidth().padding(top = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         listOf(15, 30, 60, 90).forEach { m ->
@@ -255,16 +347,19 @@ private fun QuickTimers(player: PlayerState, vm: MainViewModel) {
 }
 
 @Composable
-private fun FavoriteChip(mix: Mix, active: Boolean, onClick: () -> Unit) {
+private fun FavoriteTile(mix: Mix, active: Boolean, onClick: () -> Unit) {
     Surface(
-        onClick = onClick, shape = RoundedCornerShape(16.dp),
-        color = if (active) MaterialTheme.colorScheme.primaryContainer else Rain.Card,
-        border = androidx.compose.foundation.BorderStroke(1.dp, if (active) Rain.Drop else Rain.Line),
+        onClick = onClick, shape = RoundedCornerShape(18.dp), color = Rain.Card,
+        border = BorderStroke(if (active) 2.dp else 1.dp, if (active) Rain.Drop else Rain.Line),
+        modifier = Modifier.width(132.dp).height(96.dp),
     ) {
-        Row(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(mixIcon(mix.icon), null, tint = Rain.DropSoft, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(8.dp))
-            Text(mix.name, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+        Box {
+            SceneArt(artKeyFor(mix), Modifier.matchParentSize(), fadeBottom = false, dim = 0.25f)
+            Box(Modifier.matchParentSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xCC050912)))))
+            Text(
+                mix.name, style = MaterialTheme.typography.labelLarge, color = Color.White, maxLines = 2,
+                overflow = TextOverflow.Ellipsis, modifier = Modifier.align(Alignment.BottomStart).padding(10.dp),
+            )
         }
     }
 }
@@ -279,40 +374,66 @@ private fun SceneCard(
     onFavorite: () -> Unit,
 ) {
     Surface(
-        onClick = onClick, modifier = modifier.heightIn(min = 118.dp), shape = CardShape,
-        color = if (active) Color(0xFF1A2E55) else Rain.Card,
-        border = androidx.compose.foundation.BorderStroke(1.dp, if (active) Rain.Drop else Rain.Line),
+        onClick = onClick, modifier = modifier.height(196.dp), shape = CardShape, color = Rain.Card,
+        border = BorderStroke(if (active) 2.dp else 1.dp, if (active) Rain.DropSoft else Rain.GlassLine),
     ) {
-        Column(Modifier.padding(14.dp)) {
-            Row(verticalAlignment = Alignment.Top) {
-                Box(
-                    Modifier.size(38.dp).clip(CircleShape)
-                        .background(if (mix.thunderOn) Rain.Storm.copy(alpha = 0.18f) else Rain.Drop.copy(alpha = 0.16f)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(mixIcon(mix.icon), null, tint = if (mix.thunderOn) Rain.Storm else Rain.DropSoft, modifier = Modifier.size(20.dp))
+        Box {
+            SceneArt(mix.icon, Modifier.matchParentSize(), fadeBottom = false)
+            Box(
+                Modifier.matchParentSize().background(
+                    Brush.verticalGradient(0f to Color.Transparent, 0.45f to Color(0x22050912), 1f to Color(0xEE050912))
+                )
+            )
+            Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (active) {
+                    Surface(shape = RoundedCornerShape(10.dp), color = Rain.Drop) {
+                        Text(
+                            "läuft", style = MaterialTheme.typography.labelLarge, color = Color(0xFF04122B),
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                        )
+                    }
+                }
+                if (mix.gentle || mix.windDown) {
+                    Spacer(Modifier.width(6.dp))
+                    Surface(shape = RoundedCornerShape(10.dp), color = Color(0x88050912)) {
+                        Text(
+                            if (mix.gentle) "sanft" else "Einschlaf-Kurve", style = MaterialTheme.typography.labelLarge,
+                            color = Rain.Calm, modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                        )
+                    }
                 }
                 Spacer(Modifier.weight(1f))
-                Icon(
-                    if (favorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-                    contentDescription = "Favorit",
-                    tint = if (favorite) Color(0xFFFF8FA3) else Rain.TextDim.copy(alpha = 0.6f),
-                    modifier = Modifier.size(22.dp).clip(CircleShape).clickable(onClick = onFavorite),
+                Box(
+                    Modifier.size(34.dp).clip(CircleShape).background(Color(0x55050912)).clickable(onClick = onFavorite),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        if (favorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                        contentDescription = "Favorit", tint = if (favorite) Color(0xFFFF8FA3) else Color.White,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+            }
+            Column(Modifier.align(Alignment.BottomStart).padding(14.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (mix.thunderOn) {
+                        Icon(Icons.Rounded.Bolt, null, tint = Rain.Bolt, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                    }
+                    Text(mix.name, style = MaterialTheme.typography.titleMedium, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                Text(
+                    mix.description, style = MaterialTheme.typography.bodyMedium, color = Color(0xFFC5D0E4),
+                    maxLines = 2, overflow = TextOverflow.Ellipsis,
                 )
             }
-            Spacer(Modifier.height(10.dp))
-            Text(mix.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(
-                mix.description, style = MaterialTheme.typography.bodyMedium, color = Rain.TextDim,
-                maxLines = 2, overflow = TextOverflow.Ellipsis
-            )
         }
     }
 }
 
 @Composable
-private fun StatsCard(stats: Stats) {
-    Surface(shape = CardShape, color = Rain.Card, border = androidx.compose.foundation.BorderStroke(1.dp, Rain.Line)) {
+private fun StatsCard(stats: Stats, ratings: List<SleepRating>, modifier: Modifier) {
+    Surface(shape = CardShape, color = Rain.Card, border = BorderStroke(1.dp, Rain.Line), modifier = modifier) {
         Column(Modifier.fillMaxWidth().padding(18.dp)) {
             Row(Modifier.fillMaxWidth()) {
                 StatItem("Heute", formatMinutes(stats.todayMinutes), Modifier.weight(1f))
@@ -336,6 +457,24 @@ private fun StatsCard(stats: Stats) {
             stats.topMix?.let {
                 Spacer(Modifier.height(10.dp))
                 Text("Am liebsten gehört: $it", style = MaterialTheme.typography.bodyMedium, color = Rain.TextDim)
+            }
+            val ins = SleepJournal.insight(ratings)
+            if (ins.count > 0) {
+                Spacer(Modifier.height(14.dp))
+                Box(Modifier.fillMaxWidth().height(1.dp).background(Rain.Line))
+                Spacer(Modifier.height(12.dp))
+                Text("Schlaftagebuch", style = MaterialTheme.typography.labelLarge, color = Rain.Drop)
+                ins.average7?.let {
+                    Text(
+                        "Schlafqualität der letzten 7 Nächte: %.1f von 5".format(it),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+                Text(
+                    if (ins.bestMix != null) "Am besten schläfst du nach „${ins.bestMix}“ (Ø %.1f).".format(ins.bestAverage)
+                    else "Bewerte noch ein paar Nächte – dann zeigt dir die App, welcher Regen dir am besten hilft.",
+                    style = MaterialTheme.typography.bodyMedium, color = Rain.TextDim,
+                )
             }
         }
     }
@@ -394,14 +533,19 @@ private val tips = listOf(
     "„Drinnen“ im Mixer dämpft alles, was draußen passiert – das Kaminfeuer bleibt klar.",
     "Gewitter wiederholt sich nie: jeder Donner wird in Entfernung, Tonhöhe, Richtung und Hall neu variiert.",
     "In der Benachrichtigung kannst du den Timer mit „+15 min“ verlängern, ohne das Handy zu entsperren.",
+    "Leise ist besser: Für die Nacht reicht eine Lautstärke, bei der du den Regen gerade noch angenehm hörst (unter etwa 50 dB).",
+    "Die „Einschlaf-Kurve“ macht den Regen über die Timer-Dauer langsam leiser und dunkler – wie ein Schauer, der weiterzieht.",
+    "Der „Sanft-Modus“ glättet Lautstärkespitzen – gut, wenn du schreckhaft bist oder Gedanken kreisen.",
+    "Halte den App-Icon gedrückt: Gewitternacht, Tiefschlaf und Atem-Regen starten direkt.",
+    "Blitze im Bild kommen vor dem Donner – je weiter weg das Gewitter, desto länger die Pause.",
 )
 
 @Composable
-private fun TipCard() {
+private fun TipCard(modifier: Modifier) {
     var i by remember { mutableStateOf((System.currentTimeMillis() / 3_600_000L % tips.size).toInt()) }
     Surface(
         onClick = { i = (i + 1) % tips.size }, shape = CardShape, color = Rain.Card.copy(alpha = 0.6f),
-        modifier = Modifier.padding(top = 16.dp)
+        modifier = modifier.padding(top = 16.dp)
     ) {
         Column(Modifier.fillMaxWidth().padding(18.dp)) {
             Text("Tipp", style = MaterialTheme.typography.labelLarge, color = Rain.Drop)

@@ -200,5 +200,35 @@
   "seconds": 20.0,
   "loudness_in": -34.3,
   "peak_db": -1.0
+ },
+ "waves": {
+  "src": "omarchy-waves.ogg",
+  "window": [
+   19.0,
+   109.0
+  ],
+  "seconds": 90.0,
+  "loudness_in": -20.8,
+  "peak_db": -6.6
+ },
+ "crickets": {
+  "src": "omarchy-crickets.ogg",
+  "window": [
+   129.0,
+   219.0
+  ],
+  "seconds": 90.0,
+  "loudness_in": -20.1,
+  "peak_db": -6.5
+ },
+ "birds": {
+  "src": "omarchy-birds.ogg",
+  "window": [
+   60.0,
+   150.0
+  ],
+  "seconds": 90.0,
+  "loudness_in": -36.2,
+  "peak_db": -7.5
  }
 }

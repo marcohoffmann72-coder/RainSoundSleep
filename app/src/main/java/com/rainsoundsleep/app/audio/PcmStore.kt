@@ -11,35 +11,51 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 
 /**
- * Decodes the Ogg assets on demand into memory (a background thread; the layer fades in when ready)
- * and frees them again when a sound has not been used for a while.
+ * Decodes the Ogg assets on demand (streaming: a sound is handed to the player after ~2 s of audio are
+ * decoded, the rest follows in the background) and frees them when they have not been used for a while.
+ * Rain layers decode on two threads; thunder clips on a separate low-priority thread so they never
+ * hold up the rain.
  */
 class PcmStore(private val context: Context) {
     private val cache = ConcurrentHashMap<String, PcmData>()
-    private val pending = ConcurrentHashMap.newKeySet<String>()
-    private val executor = Executors.newSingleThreadExecutor { r -> Thread(r, "pcm-decoder").apply { priority = Thread.NORM_PRIORITY - 1 } }
+    private val waiters = ConcurrentHashMap<String, MutableList<(PcmData) -> Unit>>()
+    private val layerExec = Executors.newFixedThreadPool(2) { r -> Thread(r, "pcm-decoder").apply { priority = Thread.NORM_PRIORITY } }
+    private val thunderExec = Executors.newSingleThreadExecutor { r -> Thread(r, "pcm-thunder").apply { priority = Thread.MIN_PRIORITY + 1 } }
 
-    fun getIfReady(asset: String): PcmData? = cache[asset]
+    /** Fully decoded data (thunder clips need the whole clip). */
+    fun getIfReady(asset: String): PcmData? = cache[asset]?.takeIf { it.complete }
 
     fun request(asset: String, onReady: (PcmData) -> Unit) {
-        cache[asset]?.let { onReady(it); return }
-        if (!pending.add(asset)) {
-            // already decoding – runs after the first job on the same single thread
-            executor.execute { cache[asset]?.let(onReady) }
-            return
+        val have = cache[asset]
+        if (have != null && have.writtenFrames >= START_FRAMES || have?.complete == true) {
+            onReady(have!!); return
         }
-        executor.execute {
+        var start = false
+        synchronized(waiters) {
+            val list = waiters[asset]
+            if (list != null) list.add(onReady) else {
+                waiters[asset] = mutableListOf(onReady); start = true
+            }
+        }
+        if (!start) return
+        val exec = if (asset.startsWith("thunder")) thunderExec else layerExec
+        exec.execute {
             try {
-                val pcm = decode("sounds/$asset.ogg")
-                cache[asset] = pcm
-                onReady(pcm)
+                decode("sounds/$asset.ogg") { pcm ->
+                    // first chunk is ready: start playing it
+                    cache[asset] = pcm
+                    val list = synchronized(waiters) { waiters.remove(asset) } ?: emptyList()
+                    list.forEach { it(pcm) }
+                }
             } catch (t: Throwable) {
                 Log.e(TAG, "Could not decode $asset", t)
-            } finally {
-                pending.remove(asset)
+                synchronized(waiters) { waiters.remove(asset) }
             }
         }
     }
+
+    /** Decode in advance (e.g. the last mix when the app opens) so that Play starts instantly. */
+    fun prefetch(assets: Collection<String>) = assets.forEach { request(it) {} }
 
     fun release(asset: String) {
         cache.remove(asset)
@@ -47,7 +63,7 @@ class PcmStore(private val context: Context) {
 
     fun clear() = cache.clear()
 
-    private fun decode(assetPath: String): PcmData {
+    private fun decode(assetPath: String, onStart: (PcmData) -> Unit): PcmData {
         val extractor = MediaExtractor()
         context.assets.openFd(assetPath).use { afd ->
             extractor.setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
@@ -74,14 +90,19 @@ class PcmStore(private val context: Context) {
         var outputDone = false
         val resampler = LinearResampler()
 
-        val durationUs = if (format.containsKey(MediaFormat.KEY_DURATION)) format.getLong(MediaFormat.KEY_DURATION) else 60_000_000L
-        var out = ShortArray(((durationUs / 1e6 * SAMPLE_RATE + SAMPLE_RATE) * 2).toInt())
-        var count = 0 // frames written
+        val durationUs = if (format.containsKey(MediaFormat.KEY_DURATION)) format.getLong(MediaFormat.KEY_DURATION) else 120_000_000L
+        val pcm = PcmData((durationUs / 1e6 * SAMPLE_RATE).toInt() + SAMPLE_RATE * 2)
+        var started = false
+        var sincePublish = 0
         fun writeFrame(l: Float, r: Float) {
-            if ((count + 1) * 2 > out.size) out = out.copyOf(out.size + SAMPLE_RATE * 20)
-            out[count * 2] = (l.coerceIn(-1f, 1f) * 32767f).toInt().toShort()
-            out[count * 2 + 1] = (r.coerceIn(-1f, 1f) * 32767f).toInt().toShort()
-            count++
+            pcm.put((l.coerceIn(-1f, 1f) * 32767f).toInt().toShort(), (r.coerceIn(-1f, 1f) * 32767f).toInt().toShort())
+            if (++sincePublish >= 4800) {
+                sincePublish = 0
+                pcm.publish()
+                if (!started && pcm.writtenFrames >= START_FRAMES) {
+                    started = true; onStart(pcm)
+                }
+            }
         }
         run {
             while (!outputDone) {
@@ -139,8 +160,10 @@ class PcmStore(private val context: Context) {
         codec.stop()
         codec.release()
         extractor.release()
-        require(count > SAMPLE_RATE) { "decoded too little audio from $assetPath" }
-        return PcmData(count, if (out.size == count * 2) out else out.copyOf(count * 2))
+        pcm.finish()
+        require(pcm.writtenFrames > SAMPLE_RATE) { "decoded too little audio from $assetPath" }
+        if (!started) onStart(pcm)
+        return pcm
     }
 
     /** Fallback for assets that are not 48 kHz (all shipped assets are; this keeps things safe). */
@@ -167,5 +190,6 @@ class PcmStore(private val context: Context) {
 
     companion object {
         private const val TAG = "PcmStore"
+        private const val START_FRAMES = 2 * SAMPLE_RATE
     }
 }

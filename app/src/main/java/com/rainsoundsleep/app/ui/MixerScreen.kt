@@ -145,6 +145,20 @@ fun MixerScreen(player: PlayerState, masterVolume: Float, vm: MainViewModel) {
                     }
                     Text("Der Regen wird in langsamen Wellen stärker und schwächer, nach nahem Donner kurz heftiger.", style = MaterialTheme.typography.bodyMedium, color = Rain.TextDim)
                     Spacer(Modifier.height(10.dp))
+                    LabeledSlider("Klangfarbe", mix.warmth, if (mix.warmth < 0.15f) "Klar" else if (mix.warmth < 0.6f) "Warm" else "Sehr weich & dunkel") { v ->
+                        edit { it.copy(warmth = v) }
+                    }
+                    Text("Nimmt die Höhen zurück – dunkler Regen wirkt beruhigender und stört weniger.", style = MaterialTheme.typography.bodyMedium, color = Rain.TextDim)
+                    Spacer(Modifier.height(6.dp))
+                    SwitchRow(
+                        "Sanft-Modus", "Glättet Lautstärkespitzen und plötzliche Tropfen – gut bei Unruhe und Schreckhaftigkeit.",
+                        mix.gentle,
+                    ) { on -> edit { it.copy(gentle = on) } }
+                    SwitchRow(
+                        "Einschlaf-Kurve", "Mit Timer: Der Regen wird bis zum Ende langsam leiser und dunkler, wie ein abziehender Schauer.",
+                        mix.windDown,
+                    ) { on -> edit { it.copy(windDown = on) } }
+                    Spacer(Modifier.height(10.dp))
                     LabeledSlider("Gesamtlautstärke", masterVolume, "${(masterVolume * 100).roundToInt()} %") { v -> vm.setMaster(v) }
                 }
             }
@@ -198,6 +212,18 @@ private fun LayerRow(def: LayerDef, volume: Float, onChange: (Float) -> Unit) {
                 colors = SliderDefaults.colors(inactiveTrackColor = Rain.Line),
             )
         }
+    }
+}
+
+@Composable
+private fun SwitchRow(title: String, text: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge)
+            Text(text, style = MaterialTheme.typography.bodyMedium, color = Rain.TextDim)
+        }
+        Spacer(Modifier.width(12.dp))
+        Switch(checked = checked, onCheckedChange = onChange)
     }
 }
 

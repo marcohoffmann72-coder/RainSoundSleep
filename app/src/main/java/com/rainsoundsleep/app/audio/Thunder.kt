@@ -20,8 +20,8 @@ class ThunderEngine(private val rng: Rng, private val clipProvider: (String) -> 
     @Volatile var distance = 0.5f    // 0 = right above you … 1 = far away
     @Volatile private var triggerNow = false
 
-    /** Called with the strength (0..1) of an event as it starts – the engine lets the rain swell. */
-    var onStrike: ((Float) -> Unit)? = null
+    /** Called when the lightning flashes: strength (0..1) and distance (0..1). The sound follows later. */
+    var onStrike: ((Float, Float) -> Unit)? = null
 
     private class Voice {
         var active = false
@@ -57,6 +57,7 @@ class ThunderEngine(private val rng: Rng, private val clipProvider: (String) -> 
         val midL = Biquad()
         val midR = Biquad()
         var env = 0f
+        var delay = 0
     }
 
     private val voices = Array(4) { Voice() }
@@ -122,8 +123,10 @@ class ThunderEngine(private val rng: Rng, private val clipProvider: (String) -> 
         val d = (distance + rng.gauss() * 0.18f).coerceIn(0f, 1f)
         val strength = (1f - d * 0.65f) * rng.range(0.7f, 1f)
         val useSynth = d > 0.72f && rng.next() < 0.55f
-        if (useSynth) spawnRumble(d) else spawnClip(d, forced)
-        onStrike?.invoke(strength * level)
+        // light is faster than sound: ~3 s per kilometre. Close strikes crack almost at once.
+        val delay = ((0.15f + d * d * 4.5f + rng.next() * 0.4f) * SAMPLE_RATE).toInt()
+        val ok = if (useSynth) spawnRumble(d, delay) else spawnClip(d, forced, delay)
+        if (ok) onStrike?.invoke(strength * level, d)
     }
 
     private fun chooseClip(d: Float): String {
@@ -139,9 +142,9 @@ class ThunderEngine(private val rng: Rng, private val clipProvider: (String) -> 
         return c
     }
 
-    private fun spawnClip(d: Float, forced: Boolean) {
+    private fun spawnClip(d: Float, forced: Boolean, delay: Int): Boolean {
         val id = chooseClip(d)
-        val clip = clipProvider(id) ?: run { if (!forced) return else { spawnRumble(d); return } }
+        val clip = clipProvider(id) ?: return if (forced) spawnRumble(d, delay) else false
         val v = voices.firstOrNull { !it.active } ?: voices.minByOrNull { it.gain }!!
         v.active = true
         v.clip = clip
@@ -156,13 +159,19 @@ class ThunderEngine(private val rng: Rng, private val clipProvider: (String) -> 
         v.panL = Xfade.fadeOut(pan) * 1.41f
         v.panR = Xfade.fadeIn(pan) * 1.41f
         v.send = 0.12f + 0.5f * d
-        v.delay = 0
+        v.delay = delay
+        return true
     }
 
     private fun renderVoice(v: Voice, outL: FloatArray, outR: FloatArray, n: Int) {
         val c = v.clip ?: run { v.active = false; return }
         val last = c.frames - 3
-        for (i in 0 until n) {
+        var start = 0
+        if (v.delay > 0) {
+            start = minOf(n, v.delay); v.delay -= start
+            if (start == n) return
+        }
+        for (i in start until n) {
             val ip = v.pos.toInt()
             if (ip >= last) {
                 v.active = false; return
@@ -190,9 +199,10 @@ class ThunderEngine(private val rng: Rng, private val clipProvider: (String) -> 
     }
 
     /** Synthesised distant thunder: brown noise shaped by a series of overlapping "rolls". */
-    private fun spawnRumble(d: Float) {
-        val r = rumbles.firstOrNull { !it.active } ?: return
+    private fun spawnRumble(d: Float, delay: Int): Boolean {
+        val r = rumbles.firstOrNull { !it.active } ?: return false
         r.active = true
+        r.delay = delay
         r.t = 0
         r.length = (rng.range(7f, 14f) * SAMPLE_RATE).toInt()
         r.gain = sliderToGain(level) * dbToGain(-17f - d * 5f) * rng.range(0.7f, 1f)
@@ -212,6 +222,7 @@ class ThunderEngine(private val rng: Rng, private val clipProvider: (String) -> 
         r.midL.bandpass(380f + (1f - d) * 300f, 0.8f); r.midR.bandpass(380f + (1f - d) * 300f, 0.8f)
         r.brownL = 0f; r.brownR = 0f
         r.env = 0f
+        return true
     }
 
     private fun renderRumble(r: Rumble, outL: FloatArray, outR: FloatArray, n: Int) {
@@ -219,6 +230,10 @@ class ThunderEngine(private val rng: Rng, private val clipProvider: (String) -> 
         val pr = Xfade.fadeIn(r.pan)
         // envelope evaluated per 32-frame chunk (cheap) and interpolated
         var i = 0
+        if (r.delay > 0) {
+            i = minOf(n, r.delay); r.delay -= i
+            if (i == n) return
+        }
         while (i < n) {
             val chunk = minOf(32, n - i)
             val ts = (r.t + chunk / 2).toFloat() / SAMPLE_RATE

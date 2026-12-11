@@ -1,4 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">RainSoundSleep</string>
+    <string name="sc_storm">Gewitternacht</string>
+    <string name="sc_deep">Tiefschlaf</string>
+    <string name="sc_breath">Atem-Regen</string>
 </resources>

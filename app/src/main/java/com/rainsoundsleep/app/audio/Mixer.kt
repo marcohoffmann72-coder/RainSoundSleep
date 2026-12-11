@@ -24,6 +24,31 @@ class Mixer(
     @Volatile var liveliness = 0.5f
     @Volatile var master = 1f
     @Volatile var duck = 1f
+    /** Tone: −1 bright … 0 neutral … +1 warm/dark. */
+    @Volatile var warmth = 0f
+    /** 0..1 – "Einschlaf-Kurve": quieter and darker towards the end of the timer. */
+    @Volatile var windDown = 0f
+    /** Gentle mode for anxiety: softens transients and sharp highs. */
+    @Volatile var gentle = false
+
+    /** Lightning callback (audio thread!): strength 0..1, distance 0..1. */
+    @Volatile var onLightning: ((Float, Float) -> Unit)? = null
+
+    // ---------- breathing ("Atem-Regen") ----------
+    /** Seconds for inhale, hold, exhale, hold. */
+    @Volatile var breathPattern = floatArrayOf(4f, 0f, 6f, 0f)
+    @Volatile var breathOn = false
+    private val breathDepth = Smoother(2f)
+    private var breathT = 0.0
+    /** Current stage 0 inhale, 1 hold, 2 exhale, 3 hold; and progress 0..1 within it (for the UI). */
+    @Volatile var breathStage = 0
+        private set
+    @Volatile var breathProgress = 0f
+        private set
+
+    fun restartBreath() {
+        breathT = 0.0
+    }
 
     val thunder = ThunderEngine(rng) { id -> pcmIfReady(id) ?: run { requestPcm(id) {}; null } }
 
@@ -59,13 +84,15 @@ class Mixer(
         val rain = if (def.kind == LayerKind.SYNTH_RAIN) RainSynth(rng) else null
         val drips = if (def.kind == LayerKind.SYNTH_DRIPS) DripSynth(rng) else null
         val brown = if (def.kind == LayerKind.SYNTH_BROWN) BrownSynth(rng) else null
-        val gain = Smoother(0.35f)
+        val pink = if (def.kind == LayerKind.SYNTH_PINK) PinkSynth(rng) else null
+        val gain = Smoother(0.6f)
         val drift = SlowDrift(rng, 12f, 45f)
         val calib = dbToGain(def.calibrationDb) * when (def.kind) {
             LayerKind.RECORDING -> 1f
             LayerKind.SYNTH_RAIN -> 0.55f
             LayerKind.SYNTH_DRIPS -> 0.5f
             LayerKind.SYNTH_BROWN -> 0.5f
+            LayerKind.SYNTH_PINK -> 0.45f
         }
         var requested = false
         var silentFrames = 0
@@ -86,6 +113,7 @@ class Mixer(
                 rain != null -> rain.render(l, r, n, gains)
                 drips != null -> drips.render(l, r, n, gains)
                 brown != null -> brown.render(l, r, n, gains)
+                pink != null -> pink.render(l, r, n, gains)
             }
         }
     }
@@ -120,7 +148,10 @@ class Mixer(
     private val masterSmooth = Smoother(0.2f, 1f)
 
     init {
-        thunder.onStrike = { strength -> swellDb = max(swellDb, strength * 3f) }
+        thunder.onStrike = { strength, distance ->
+            swellDb = max(swellDb, strength * 3f)
+            onLightning?.invoke(strength, distance)
+        }
     }
 
     /** Is anything audible configured? */
@@ -149,14 +180,21 @@ class Mixer(
         val live = liveliness.coerceIn(0f, 1f)
         val shower = showerDrift.nextBlock(n) * live * 2.5f
         swellDb *= exp(-n / (14f * SAMPLE_RATE))
+        val breathDb = breathBlock(n)
 
         for (layer in layers) {
             val vol = volumes[layer.def.id] ?: 0f
             val drift = layer.drift.nextBlock(n) * live * 3f
             var db = drift
-            if (layer.isRain) db += shower + swellDb
+            if (layer.isRain) db += shower + swellDb + breathDb
             val target = sliderToGain(vol) * layer.calib * dbToGain(db)
             layer.gain.target = target
+            if (layer.texture != null && layer.texture.pcm == null && target > 1e-6f) {
+                // not decoded yet: request it and keep the gain at zero, so it fades in once ready
+                layer.gain.snap(0f)
+                layer.render(outL, outR, 0, gains)
+                continue
+            }
             if (target < 1e-6f && layer.gain.value < 1e-6f) {
                 // free the memory of sounds that have not been used for a while
                 layer.silentFrames += n
@@ -207,7 +245,9 @@ class Mixer(
             lastCutoff = -1f
         }
 
-        masterSmooth.target = master.coerceIn(0f, 1f) * duck
+        toneBlock(n)
+
+        masterSmooth.target = master.coerceIn(0f, 1f) * duck * dbToGain(-9f * windDown.coerceIn(0f, 1f))
         for (i in 0 until n) {
             // fade envelope
             if (fade != fadeTarget) {
@@ -239,6 +279,74 @@ class Mixer(
                 cb()
             }
         }
+    }
+
+    // ---------- tone (warmth, wind-down, gentle mode) ----------
+    private val tone = Array(4) { Biquad() }
+    private val toneSmooth = Smoother(1.5f)
+    private val gentleSmooth = Smoother(1.5f)
+    private var lastTone = Float.NaN
+    private var compEnv = 0f
+    private val compAttack = (1.0 - exp(-1.0 / (0.004 * SAMPLE_RATE))).toFloat()
+    private val compRelease = (1.0 - exp(-1.0 / (0.35 * SAMPLE_RATE))).toFloat()
+
+    private fun toneBlock(n: Int) {
+        toneSmooth.target = (warmth + 0.7f * windDown + (if (gentle) 0.45f else 0f)).coerceIn(-1f, 1.6f)
+        gentleSmooth.target = if (gentle) 1f else 0f
+        val t = toneSmooth.nextBlock(n)
+        val gm = gentleSmooth.nextBlock(n)
+        if (abs(t) > 0.01f) {
+            if (lastTone.isNaN() || abs(t - lastTone) > 0.005f) {
+                val hs = -t * 7f
+                val ls = t * 2.5f
+                tone[0].highShelf(2500f, hs, 0.7f); tone[1].lowShelf(180f, ls, 0.7f)
+                tone[2].highShelf(2500f, hs, 0.7f); tone[3].lowShelf(180f, ls, 0.7f)
+                lastTone = t
+            }
+            for (i in 0 until n) {
+                outL[i] = tone[1].process(tone[0].process(outL[i]))
+                outR[i] = tone[3].process(tone[2].process(outR[i]))
+            }
+        } else if (!lastTone.isNaN()) {
+            tone.forEach { it.reset() }; lastTone = Float.NaN
+        }
+        if (gm > 0.01f) {
+            // soft compressor: drops, crackles and thunder get rounded off (−26 dBFS, 3:1)
+            val thr = 0.05f
+            for (i in 0 until n) {
+                val lvl = max(abs(outL[i]), abs(outR[i]))
+                compEnv += (lvl - compEnv) * (if (lvl > compEnv) compAttack else compRelease)
+                val red = if (compEnv > thr) Math.pow((thr / compEnv).toDouble(), 2.0 / 3.0).toFloat() else 1f
+                val g = (1f + (red - 1f) * gm) * (1f + 0.55f * gm) // with make-up gain
+                outL[i] *= g
+                outR[i] *= g
+            }
+        }
+    }
+
+    private fun breathBlock(n: Int): Float {
+        breathDepth.target = if (breathOn) 1f else 0f
+        val depth = breathDepth.nextBlock(n)
+        if (depth < 0.001f && !breathOn) return 0f
+        val p = breathPattern
+        val total = p.sum().coerceAtLeast(1f)
+        breathT = (breathT + n.toDouble() / SAMPLE_RATE) % total
+        var t = breathT.toFloat()
+        var stage = 0
+        while (stage < 3 && t >= p[stage]) {
+            t -= p[stage]; stage++
+        }
+        val prog = if (p[stage] > 0f) (t / p[stage]).coerceIn(0f, 1f) else 1f
+        breathStage = stage
+        breathProgress = prog
+        // rain swells while breathing in and softens while breathing out
+        val level = when (stage) {
+            0 -> Xfade.fadeIn(prog) * Xfade.fadeIn(prog)
+            1 -> 1f
+            2 -> Xfade.fadeOut(prog) * Xfade.fadeOut(prog)
+            else -> 0f
+        }
+        return (level - 0.5f) * 10f * depth
     }
 
     companion object {

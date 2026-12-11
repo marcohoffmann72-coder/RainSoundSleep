@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Builds the app's sound assets from the original recordings.
 
-Usage:  python3 tools/build_sounds.py <raw-dir> <out-dir>
+Usage:  python3 tools/build_sounds.py <raw-dir> <out-dir> [only-ids...]
 
 * decodes every source at 48 kHz stereo (soxr resampler),
 * removes DC / sub-sonic rumble (20 Hz high-pass),
@@ -43,6 +43,9 @@ LOOPS = [
     ("wind", "omarchy-wind.ogg", dict(length=90)),
     ("fireplace", "moodist-campfire.mp3", dict(length=90)),
     ("stream", "omarchy-stream.ogg", dict(length=75)),
+    ("waves", "omarchy-waves.ogg", dict(length=90)),
+    ("crickets", "omarchy-crickets.ogg", dict(length=90)),
+    ("birds", "omarchy-birds.ogg", dict(length=90)),
 ]
 
 # thunder one-shots: (id, file, start, end, lowpass_hz or None)
@@ -130,10 +133,12 @@ def encode(x, out):
     os.remove(tmp)
 
 
-def main(raw, outdir):
+def main(raw, outdir, only=None):
     os.makedirs(outdir, exist_ok=True)
     report = {}
     for sid, f, opt in LOOPS:
+        if only and sid not in only:
+            continue
         x = decode(os.path.join(raw, f))
         a = b = None
         if "segments" in opt:
@@ -148,6 +153,8 @@ def main(raw, outdir):
                            loudness_in=round(loud, 1), peak_db=round(pk, 1))
         print(sid, report[sid], flush=True)
     for sid, f, a, b, lp in THUNDER:
+        if only and sid not in only:
+            continue
         filt = f"lowpass=f={lp}:poles=2,lowpass=f={lp}:poles=2" if lp else None
         x = decode(os.path.join(raw, f), filt)[int(a * SR):int(b * SR)]
         fi, fo = int(0.25 * SR), int(2.0 * SR)
@@ -158,9 +165,12 @@ def main(raw, outdir):
         report[sid] = dict(src=f, window=[a, b], seconds=round(len(y) / SR, 1), loudness_in=round(loud, 1),
                            peak_db=round(pk, 1))
         print(sid, report[sid], flush=True)
-    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "build_report.json"), "w") as fh:
-        json.dump(report, fh, indent=1)
+    rp = os.path.join(os.path.dirname(os.path.abspath(__file__)), "build_report.json")
+    old = json.load(open(rp)) if os.path.exists(rp) else {}
+    old.update(report)
+    with open(rp, "w") as fh:
+        json.dump(old, fh, indent=1)
 
 
 if __name__ == "__main__":
-    main(sys.argv[1], sys.argv[2])
+    main(sys.argv[1], sys.argv[2], set(sys.argv[3:]) or None)

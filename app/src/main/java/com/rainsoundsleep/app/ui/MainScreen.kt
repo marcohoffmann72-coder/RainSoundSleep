@@ -20,13 +20,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Dashboard
 import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.SelfImprovement
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Icon
@@ -53,9 +54,10 @@ import androidx.core.content.ContextCompat
 
 private enum class Tab(val label: String, val icon: ImageVector) {
     HOME("Start", Icons.Rounded.Dashboard),
+    CALM("Ruhe", Icons.Rounded.SelfImprovement),
     MIXER("Mixer", Icons.Rounded.Tune),
     FAVORITES("Favoriten", Icons.Rounded.Favorite),
-    SETTINGS("Einstellungen", Icons.Rounded.Settings),
+    SETTINGS("Mehr", Icons.Rounded.Settings),
 }
 
 @Composable
@@ -64,6 +66,9 @@ fun MainScreen(vm: MainViewModel) {
     val favorites by vm.favorites.collectAsState()
     val settings by vm.settings.collectAsState()
     val stats by vm.stats.collectAsState()
+    val pendingRating by vm.pendingRating.collectAsState()
+    val ratings by vm.ratings.collectAsState()
+    val worries by vm.worries.collectAsState()
 
     var tab by rememberSaveable { mutableStateOf(Tab.HOME) }
     var sleepMode by rememberSaveable { mutableStateOf(false) }
@@ -79,6 +84,10 @@ fun MainScreen(vm: MainViewModel) {
         ) permission.launch(Manifest.permission.POST_NOTIFICATIONS)
     }
 
+    if (player.breathing) {
+        BreathingScreen(player, vm)
+        return
+    }
     if (sleepMode) {
         SleepScreen(player, settings, vm, onExit = { sleepMode = false })
         return
@@ -92,15 +101,20 @@ fun MainScreen(vm: MainViewModel) {
 
     Scaffold(
         containerColor = Color.Transparent,
+        contentColor = Rain.Text,
         modifier = Modifier.fillMaxSize().background(Rain.background),
-        contentWindowInsets = WindowInsets.safeDrawing,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         bottomBar = {
             NavigationBar(containerColor = Rain.Deep.copy(alpha = 0.97f), tonalElevation = 0.dp) {
                 Tab.entries.forEach { t ->
                     NavigationBarItem(
                         selected = tab == t, onClick = { tab = t },
-                        icon = { Icon(t.icon, null) }, label = { Text(t.label) },
-                        colors = NavigationBarItemDefaults.colors(indicatorColor = MaterialTheme.colorScheme.primaryContainer),
+                        icon = { Icon(t.icon, null) }, label = { Text(t.label, maxLines = 1) },
+                        colors = NavigationBarItemDefaults.colors(
+                            indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                            selectedIconColor = Rain.DropSoft, selectedTextColor = Rain.Text,
+                            unselectedIconColor = Rain.TextDim, unselectedTextColor = Rain.TextDim,
+                        ),
                     )
                 }
             }
@@ -108,19 +122,24 @@ fun MainScreen(vm: MainViewModel) {
     ) { padding ->
         Box(Modifier.padding(padding).fillMaxSize()) {
             AnimatedContent(tab, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "tab") { t ->
+                val inset = if (t == Tab.HOME || t == Tab.CALM) Modifier else Modifier.statusBarsPadding()
+                Box(inset.fillMaxSize()) {
                 when (t) {
                     Tab.HOME -> DashboardScreen(
-                        player, favorites, stats, vm,
+                        player, favorites, stats, settings, pendingRating, ratings, vm,
                         onOpenTimer = { timerSheet = true },
                         onSleepMode = {
                             if (!player.isPlaying) vm.toggle()
                             sleepMode = true
                         },
                         onOpenMixer = { tab = Tab.MIXER },
+                        onOpenCalm = { tab = Tab.CALM },
                     )
+                    Tab.CALM -> CalmScreen(player, worries, vm)
                     Tab.MIXER -> MixerScreen(player, settings.masterVolume, vm)
                     Tab.FAVORITES -> FavoritesScreen(player, favorites, vm, onOpenMixer = { tab = Tab.MIXER })
                     Tab.SETTINGS -> SettingsScreen(settings, vm, onCredits = { credits = true })
+                }
                 }
             }
         }
@@ -131,6 +150,7 @@ fun MainScreen(vm: MainViewModel) {
             currentRemaining = player.timerRemainingMs,
             onDismiss = { timerSheet = false },
             onSelect = { m -> vm.setTimer(m); timerSheet = false },
+            onSelectUntil = { h, m -> vm.setTimerUntil(h, m); timerSheet = false },
         )
     }
 }
@@ -145,16 +165,21 @@ private val credits = listOf(
     Credit("Regen im Garten", "Freesound #524605 „Rain“", "alex36917", "CC BY 4.0"),
     Credit("Wind", "Freesound #711106", "felix.blume", "CC0"),
     Credit("Bach", "Freesound #722875 „Relaxing River Sound“", "IceVFX", "CC0"),
+    Credit("Meeresrauschen", "Freesound #817075 „Crashing Waves - Pacific Ocean“", "SecureSubset", "CC0"),
+    Credit("Grillen", "Freesound #476672 „Crickets (close recording)“", "felix.blume", "CC0"),
+    Credit("Morgenvögel", "Freesound #414098 „Forest quiet atmosphere with some birds“", "felix.blume", "CC0"),
+    Credit("Bilder", "Generativ gemalt für diese App (tools/art)", "RainSoundSleep", "—"),
     Credit(
         "Sanfter Regen, Starkregen, Zelt, Regenschirm, Wald, Kaminfeuer, Nahe Donner 1–3",
         "Klangsammlung des Open-Source-Projekts Moodist (github.com/remvze/moodist)", "Pixabay / Freesound", "Pixabay-Lizenz bzw. CC0",
     ),
-    Credit("Endlos-Regen, Regenrinne, Tiefes Rauschen, fernes Grollen", "In Echtzeit synthetisiert", "RainSoundSleep", "—"),
+    Credit("Endlos-Regen, Regenrinne, Tiefes & Rosa Rauschen, fernes Grollen", "In Echtzeit synthetisiert", "RainSoundSleep", "—"),
 )
 
 @Composable
 private fun CreditsScreen(onBack: () -> Unit) {
     Box(Modifier.fillMaxSize().background(Rain.background)) {
+        SceneArt("rain", Modifier.fillMaxWidth().height(320.dp), dim = 0.3f)
         LazyColumn(
             Modifier.fillMaxSize(),
             contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 48.dp, bottom = 48.dp),
