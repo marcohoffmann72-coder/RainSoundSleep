@@ -20,11 +20,21 @@ Updates lassen sich direkt über die vorhandene Version installieren (fester Sig
 - **Ruhe-Bereich** gegen Unruhe und Schlafprobleme: Atem-Regen (Regen schwillt mit dem Atem an und ab;
   Kohärenz, 4-6, 4-7-8, Box), Panik-SOS, Programme (Gedankenkarussell, Einschlafhilfe, Durchschlafen,
   Ohrgeräusche), „Sorgen ablegen“ und Forschungskarten mit Quellen.
+- **Klang-Einstellungen** (Mehr → Klang): Profile *Neutral, Warm & weich, Klar, Kopfhörer, Handy-Lautsprecher*,
+  Tiefen/Höhen (±6 dB), Raumbreite, Kopfhörer-Raumklang (Crossfeed: leiser, gefilterter, 0,3 ms
+  verzögerter Anteil der Gegenseite – weniger „Klang im Kopf“), Lautsprecher-Hochpass (150 Hz) und
+  Nachtmodus (sanfte Dynamik). Änderungen sind beim Schieben sofort hörbar.
+- **Klang-Feinabstimmung**: alle Ebenen auf ≈ −29 LUFS (±0,3 dB) eingemessen; ein Transienten-Zähmer mit
+  2 ms Vorausschau dämpft einzelne extrem laute Tropfen und Knackser (Wald, Zelt, Schirm, Nieselregen,
+  Kamin) um 6–12 dB, ohne den Grundklang anzutasten – nichts schreckt mehr aus dem Schlaf.
+- **Atem-Animation**: leuchtende Kugel mit Phasenfarben, Wellenringe wie Tropfen auf einem Teich bei jedem
+  Ausatmen, Lichtpartikel, die beim Einatmen herein- und beim Ausatmen hinausströmen, Phasen-Ring,
+  Sekunden-Countdown, Atemzug-Zähler und Hinweise pro Phase.
 - **Klangfarbe**, **Sanft-Modus** (Kompressor gegen Lautstärkespitzen) und **Einschlaf-Kurve**
   (über die Timer-Dauer leiser und dunkler).
 - **Schlaftagebuch**: morgens ein Tipp „Wie hast du geschlafen?“ – zeigt, nach welchem Regen du am besten schläfst.
 - **App-Shortcuts** (Icon gedrückt halten): Gewitternacht, Tiefschlaf, Atem-Regen.
-- **Homescreen-Widget** mit Szenenbild und Play/Pause.
+- **4 Homescreen-Widgets**: Player, Kompakt, Szenen (4 Favoriten), Uhr mit nächstem Wecker.
 - **Sanft aufwachen**: Regen läuft die Nacht durch, 15 min vor der Weckzeit wird er leichter und Morgenvögel erwachen.
 - **Gewitter zieht vorbei**: das Gewitter nähert sich, zieht über dich hinweg und entfernt sich wieder.
 - **Atem-Vibration**: Ein- und Ausatmen werden auch mit geschlossenen Augen spürbar angekündigt.
