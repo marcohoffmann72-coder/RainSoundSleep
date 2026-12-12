@@ -16,6 +16,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.withTransform
 import kotlin.math.roundToInt
 import kotlin.random.Random
 import androidx.compose.animation.AnimatedVisibility
@@ -598,6 +599,36 @@ private class BreathAnim {
     val shore = androidx.compose.ui.graphics.Path()
     var shoreW = -1f
     val aurora = androidx.compose.ui.graphics.Path()
+    // distant mountains and the crescent moon, built once per size
+    val mountains = androidx.compose.ui.graphics.Path()
+    var moon = androidx.compose.ui.graphics.Path()
+
+    // fireflies over the shore: position (0…1), velocity, glow phase
+    val flies = 12
+    val fx = FloatArray(flies) { Random.nextFloat() }
+    val fy = FloatArray(flies) { Random.nextFloat() }
+    val fvx = FloatArray(flies)
+    val fvy = FloatArray(flies)
+    val fph = FloatArray(flies) { Random.nextFloat() * 6.28f }
+
+    // a shooting star now and then
+    var shootT = -100f
+    var nextShoot = 9f + Random.nextFloat() * 10f
+    var shootX = 0f
+    var shootY = 0f
+    var shootDir = 0f
+
+    // reeds in the foreground (x 0…1, height, phase) and water lilies (x, depth, size, notch)
+    val reeds = 30
+    val rx = FloatArray(reeds) { if (it < reeds / 2) Random.nextFloat() * 0.24f else 1f - Random.nextFloat() * 0.24f }
+    val rh = FloatArray(reeds) { 0.07f + Random.nextFloat() * 0.13f }
+    val rp = FloatArray(reeds) { Random.nextFloat() * 6.28f }
+    val reed = androidx.compose.ui.graphics.Path()
+    val pads = 5
+    val px = floatArrayOf(0.10f, 0.27f, 0.70f, 0.88f, 0.58f)
+    val pd = floatArrayOf(0.62f, 0.86f, 0.74f, 0.50f, 0.95f)
+    val psz = floatArrayOf(0.9f, 1.2f, 1.0f, 0.75f, 1.35f)
+    val pn = FloatArray(pads) { Random.nextFloat() * 360f }
 
     // ripples: start time, or far in the past when unused
     val ripple = FloatArray(8) { -100f }
@@ -679,6 +710,22 @@ private class BreathAnim {
         // light flows in on the in-breath and out on the out-breath; the change of direction is soft
         val dir = when (stage) { 0 -> -0.30f; 2 -> 0.22f; else -> 0.02f }
         dirSmooth += (dir - dirSmooth) * (1f - kotlin.math.exp(-dt * 2.5f))
+        // fireflies wander slowly; a soft, damped random walk
+        for (i in 0 until flies) {
+            fvx[i] = fvx[i] * 0.985f + (Random.nextFloat() - 0.5f) * 0.0009f
+            fvy[i] = fvy[i] * 0.985f + (Random.nextFloat() - 0.5f) * 0.0009f
+            fx[i] += fvx[i] * dt * 6f
+            fy[i] += fvy[i] * dt * 6f
+            if (fx[i] < 0f || fx[i] > 1f) { fvx[i] = -fvx[i]; fx[i] = fx[i].coerceIn(0f, 1f) }
+            if (fy[i] < 0f || fy[i] > 1f) { fvy[i] = -fvy[i]; fy[i] = fy[i].coerceIn(0f, 1f) }
+        }
+        if (time > nextShoot) {
+            shootT = time
+            shootX = 0.15f + Random.nextFloat() * 0.6f
+            shootY = 0.04f + Random.nextFloat() * 0.18f
+            shootDir = if (Random.nextBoolean()) 0.42f else PI.toFloat() - 0.42f
+            nextShoot = time + 18f + Random.nextFloat() * 22f
+        }
         for (i in 0 until n) {
             dist[i] += dirSmooth * spd[i] * dt
             if (dist[i] < 0f) { dist[i] += 1f; ang[i] = Random.nextFloat() * 6.2832f }
@@ -797,6 +844,59 @@ fun BreathingScreen(player: PlayerState, haptics: Boolean, vm: MainViewModel) {
                     Offset(a.sx[i] * w, y),
                 )
             }
+            // a shooting star: a short streak that fades out
+            val sAge = a.time - a.shootT
+            if (sAge in 0f..1.1f) {
+                val len = w * 0.22f
+                val head = Offset(
+                    (a.shootX * w) + cos(a.shootDir) * len * 1.6f * sAge,
+                    (a.shootY * h) + kotlin.math.sin(a.shootDir) * len * 1.6f * sAge,
+                )
+                val tail = Offset(head.x - cos(a.shootDir) * len * 0.6f, head.y - kotlin.math.sin(a.shootDir) * len * 0.6f)
+                val fadeS = kotlin.math.sin(PI.toFloat() * sAge / 1.1f)
+                drawLine(
+                    Brush.linearGradient(listOf(Color.Transparent, Color.White.copy(alpha = 0.75f * fadeS)), tail, head),
+                    tail, head, strokeWidth = 1.4.dp.toPx(), cap = StrokeCap.Round,
+                )
+                drawCircle(Color.White.copy(alpha = 0.9f * fadeS), 1.6.dp.toPx(), head)
+            }
+            // the moon: a thin crescent with a wide, soft halo
+            val moonC = Offset(w * 0.82f, h * 0.16f)
+            val moonR = size.minDimension * 0.042f
+            drawCircle(
+                Brush.radialGradient(listOf(Color(0xFFDCE6FF).copy(alpha = 0.16f), Color.Transparent), moonC, moonR * 7f),
+                moonR * 7f, moonC,
+            )
+            // far shore, mountains and moon shape: built once per size
+            if (a.shoreW != w) {
+                a.mountains.reset()
+                a.mountains.moveTo(0f, hz)
+                for (k in 0..60) {
+                    val x = k / 60f
+                    val y = hz - h * 0.012f - h * 0.05f * (
+                        0.55f + 0.45f * kotlin.math.sin(x * 3.1f + 0.8f)) * (0.6f + 0.4f * kotlin.math.sin(x * 9.3f + 1.7f).let { it * it }
+                    )
+                    a.mountains.lineTo(x * w, y)
+                }
+                a.mountains.lineTo(w, hz)
+                a.mountains.close()
+                val disc = androidx.compose.ui.graphics.Path().apply {
+                    addOval(androidx.compose.ui.geometry.Rect(moonC, moonR))
+                }
+                val cut = androidx.compose.ui.graphics.Path().apply {
+                    addOval(androidx.compose.ui.geometry.Rect(Offset(moonC.x - moonR * 0.42f, moonC.y - moonR * 0.18f), moonR * 0.92f))
+                }
+                a.moon = androidx.compose.ui.graphics.Path.combine(androidx.compose.ui.graphics.PathOperation.Difference, disc, cut)
+            }
+            drawPath(a.moon, Brush.linearGradient(listOf(Color(0xFFFFF6DC), Color(0xFFCFDCF5)), moonC - Offset(moonR, moonR), moonC + Offset(moonR, moonR)))
+            // distant mountains, lighter than the shore: air between them
+            drawPath(
+                a.mountains,
+                Brush.verticalGradient(
+                    0f to Color(0xFF0D1830), 1f to Color(a.col[0] * 0.10f + 0.03f, a.col[1] * 0.12f + 0.05f, a.col[2] * 0.16f + 0.09f),
+                    startY = hz - h * 0.07f, endY = hz,
+                ),
+            )
             // far shore
             if (a.shoreW != w) {
                 a.shoreW = w
@@ -819,6 +919,40 @@ fun BreathingScreen(player: PlayerState, haptics: Boolean, vm: MainViewModel) {
                 ),
                 topLeft = Offset(0f, hz), size = Size(w, h - hz),
             )
+            // the moon's path on the water: short trembling dashes, wider towards you
+            for (k in 0 until 26) {
+                val f = k / 25f
+                val y = hz + 3.dp.toPx() + f * f * (h - hz) * 0.9f
+                val half = (3f + 26f * f) * 1.dp.toPx() * (0.6f + 0.4f * kotlin.math.sin(a.time * 1.3f + k * 1.9f))
+                val off = kotlin.math.sin(a.time * 0.9f + k * 0.7f) * 6.dp.toPx() * f
+                drawLine(
+                    Color(0xFFEFF3FF).copy(alpha = 0.22f * (1f - f * 0.7f)),
+                    Offset(moonC.x - half + off, y), Offset(moonC.x + half + off, y),
+                    strokeWidth = (0.8f + 1.4f * f).dp.toPx(), cap = StrokeCap.Round, blendMode = BlendMode.Plus,
+                )
+            }
+            // mist drifting along the horizon
+            for (m in 0 until 3) {
+                val mx = w * (0.2f + 0.3f * m + 0.12f * kotlin.math.sin(a.time * (0.02f + 0.01f * m) + m * 2f))
+                val my = hz + (m - 1) * h * 0.012f
+                val mr = w * 0.16f
+                withTransform({ scale(3.2f, 1f, Offset(mx, my)) }) {
+                    drawCircle(
+                        Brush.radialGradient(listOf(Color(0xFFB9C8E6).copy(alpha = 0.07f), Color.Transparent), Offset(mx, my), mr * 0.35f),
+                        mr * 0.35f, Offset(mx, my),
+                    )
+                }
+            }
+            // water lilies, bobbing a little
+            for (i in 0 until a.pads) {
+                val depth = a.pd[i]
+                val y = hz + depth * (h - hz) + kotlin.math.sin(a.time * 0.7f + i * 1.3f) * 1.5f
+                val pw = (16f + 30f * depth) * a.psz[i] * 1.dp.toPx()
+                val tl = Offset(a.px[i] * w - pw, y - pw * 0.3f)
+                val sz = Size(pw * 2f, pw * 0.6f)
+                drawArc(Color(0xFF0B1C1E), a.pn[i] + 18f, 324f, true, topLeft = tl, size = sz)
+                drawArc(tint.copy(alpha = 0.14f), a.pn[i] + 18f, 324f, true, topLeft = tl, size = sz, style = Stroke(width = 0.8.dp.toPx()))
+            }
             // aura
             drawCircle(
                 Brush.radialGradient(listOf(tint.copy(alpha = 0.12f + 0.16f * open), Color.Transparent), c, maxR * 3f),
@@ -992,6 +1126,43 @@ fun BreathingScreen(player: PlayerState, haptics: Boolean, vm: MainViewModel) {
             val tp = Offset(c.x + (cos(ang) * ringR).toFloat(), c.y + (kotlin.math.sin(ang) * ringR).toFloat())
             drawCircle(Brush.radialGradient(listOf(tint.copy(alpha = 0.6f), Color.Transparent), tp, sw * 5f), sw * 5f, tp)
             drawCircle(Color.White, sw * 0.95f, tp)
+
+            // fireflies over the shore and the water: they glow brighter while you breathe in
+            for (i in 0 until a.flies) {
+                val x = a.fx[i] * w
+                val y = hz - h * 0.05f + a.fy[i] * h * 0.16f
+                val glow = (0.5f + 0.5f * kotlin.math.sin(a.time * (0.9f + i * 0.07f) + a.fph[i])).let { it * it }
+                val al = glow * (0.35f + 0.45f * open)
+                if (al < 0.03f) continue
+                val fr = 9.dp.toPx()
+                drawCircle(
+                    Brush.radialGradient(listOf(Color(0xFFE9F7A6).copy(alpha = al * 0.55f), Color.Transparent), Offset(x, y), fr),
+                    fr, Offset(x, y), blendMode = BlendMode.Plus,
+                )
+                drawCircle(Color(0xFFF6FFD2).copy(alpha = al), 1.4.dp.toPx(), Offset(x, y), blendMode = BlendMode.Plus)
+                if (y > hz) {
+                    // its reflection
+                    val ry2 = hz + (y - hz) * 1.9f + 6.dp.toPx()
+                    if (ry2 < h) drawCircle(Color(0xFFE9F7A6).copy(alpha = al * 0.25f), 1.2.dp.toPx(), Offset(x, ry2), blendMode = BlendMode.Plus)
+                }
+            }
+            // reeds in the foreground, swaying in a light breeze; the breath leans them a little
+            val lean = a.dirSmooth * 0.5f
+            for (i in 0 until a.reeds) {
+                val bx = a.rx[i] * w
+                val top = h * (1f - a.rh[i])
+                val sway = (kotlin.math.sin(a.time * 0.55f + a.rp[i]) * 0.012f + lean * 0.02f) * h
+                a.reed.reset()
+                a.reed.moveTo(bx, h + 4f)
+                a.reed.quadraticTo(bx + sway * 0.2f, (h + top) / 2f, bx + sway, top)
+                drawPath(a.reed, Color(0xFF020409), style = Stroke(width = (1.6f + (i % 3) * 0.7f).dp.toPx(), cap = StrokeCap.Round))
+                if (i % 4 == 0) {
+                    // a cattail head on some of them
+                    val hc = Offset(bx + sway, top + 7.dp.toPx())
+                    drawOval(Color(0xFF03060D), topLeft = hc - Offset(2.2.dp.toPx(), 7.dp.toPx()), size = Size(4.4.dp.toPx(), 14.dp.toPx()))
+                }
+                drawPath(a.reed, tint.copy(alpha = 0.06f), style = Stroke(width = 0.6.dp.toPx()), blendMode = BlendMode.Plus)
+            }
         }
         // session progress
         Column(

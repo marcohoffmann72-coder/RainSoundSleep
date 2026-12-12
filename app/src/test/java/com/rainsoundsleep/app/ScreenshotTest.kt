@@ -1,10 +1,14 @@
 package com.rainsoundsleep.app
 
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onLast
@@ -12,7 +16,6 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.github.takahirom.roborazzi.captureRoboImage
 import com.rainsoundsleep.app.audio.Mixer
 import com.rainsoundsleep.app.playback.PlayerState
 import com.rainsoundsleep.app.ui.BreathingScreen
@@ -42,11 +45,23 @@ class ScreenshotTest {
     private fun shot(name: String) {
         try {
             rule.mainClock.advanceTimeBy(1200)
-            rule.onRoot().captureRoboImage(File(out, "$name.png").path)
+            capture(File(out, "$name.png"))
             log.append("ok   $name\n")
         } catch (e: Throwable) {
             log.append("FAIL $name: ${e.javaClass.simpleName}: ${e.message?.take(300)}\n")
         }
+    }
+
+    /** Draws the window into a bitmap (Robolectric native graphics renders Compose in software). */
+    private fun capture(file: File) {
+        rule.waitForIdle()
+        val bmp = try {
+            rule.onRoot().captureToImage().asAndroidBitmap()
+        } catch (e: Throwable) {
+            val v = rule.activity.window.decorView
+            Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888).also { v.draw(Canvas(it)) }
+        }
+        file.outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
     private fun step(name: String, action: () -> Unit) {

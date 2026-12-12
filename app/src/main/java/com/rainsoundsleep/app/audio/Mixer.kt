@@ -65,7 +65,7 @@ class Mixer(
     class BreathStamp(val cycleSec: Double, val atNanos: Long, val pattern: FloatArray, val double: Boolean)
 
     @Volatile var breathStamp: BreathStamp? = null
-        private set
+        internal set
 
     val thunder = ThunderEngine(
         rng,
