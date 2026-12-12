@@ -2,6 +2,7 @@ package com.rainsoundsleep.app.ui
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
