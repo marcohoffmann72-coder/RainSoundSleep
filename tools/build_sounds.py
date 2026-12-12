@@ -29,19 +29,23 @@ SR = 48000
 # id, file, kind, options
 LOOPS = [
     # --- rain ---
-    ("rain_roof", "omarchy-rain.ogg", dict(length=100)),
-    ("rain_window", "omarchy-window.ogg", dict(length=100)),
+    ("rain_roof", "omarchy-rain.ogg", dict(length=120)),
+    ("rain_window", "omarchy-window.ogg", dict(length=120)),
     ("rain_storm", "omarchy-storm.ogg", dict(segments=[(1, 80), (338, 365)])),
-    ("rain_soft", "moodist-light-rain.mp3", dict(length=100)),
-    ("rain_heavy", "moodist-heavy-rain.mp3", dict()),
-    ("rain_tent", "moodist-rain-on-tent.mp3", dict()),
-    ("rain_forest", "moodist-rain-on-leaves.mp3", dict()),
-    ("rain_umbrella", "moodist-rain-on-umbrella.mp3", dict()),
+    ("rain_soft", "moodist-light-rain.mp3", dict(length=120)),
+    # full-bandwidth field recordings from Freesound (CC0) replace the band-limited mp3 clips
+    ("rain_heavy", "fs-406502-heavy-rain-plastic-roof.ogg", dict(length=120)),
+    ("rain_tent", "fs-592997-heavy-rain-small-tent.ogg", dict(length=120)),
+    ("rain_forest", "fs-512334-light-rain-banana-trees.ogg", dict(length=120)),
+    ("rain_woods", "fs-536843-rain-in-the-forest.ogg", dict(length=120)),
+    ("rain_umbrella", "fs-672721-rain-under-umbrella.ogg", dict(length=120)),
+    ("rain_skylight", "fs-833924-rain-roof-window.ogg", dict(length=120)),
     ("rain_rooftop", "rooftop.ogg", dict()),
-    ("rain_garden", "blanket-rain.ogg", dict(length=100)),
+    ("rain_garden", "blanket-rain.ogg", dict(length=120)),
     # --- atmosphere ---
     ("wind", "omarchy-wind.ogg", dict(length=90)),
-    ("fireplace", "moodist-campfire.mp3", dict(length=90)),
+    # the close binaural fire has a strong low roar (+28 dB at 63 Hz): kept warm, not booming
+    ("fireplace", "fs-734248-binaural-fire.ogg", dict(length=120, filter="highpass=f=110:poles=2,equalizer=f=220:t=q:w=1:g=-4")),
     ("stream", "omarchy-stream.ogg", dict(length=75)),
     ("waves", "omarchy-waves.ogg", dict(length=90)),
     ("crickets", "omarchy-crickets.ogg", dict(length=90)),
@@ -139,7 +143,7 @@ def main(raw, outdir, only=None):
     for sid, f, opt in LOOPS:
         if only and sid not in only:
             continue
-        x = decode(os.path.join(raw, f))
+        x = decode(os.path.join(raw, f), opt.get("filter"))
         a = b = None
         if "segments" in opt:
             x = equal_power_join([x[int(a * SR):int(b * SR)] for a, b in opt["segments"]])

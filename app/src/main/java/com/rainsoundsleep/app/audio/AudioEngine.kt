@@ -72,6 +72,7 @@ class AudioEngine(context: Context, private val alarm: Boolean = false) {
             Log.e("AudioEngine", "could not create the audio track", e)
             return
         }
+        framesWritten = 0
         track = t
         running = true
         t.play()
@@ -107,12 +108,40 @@ class AudioEngine(context: Context, private val alarm: Boolean = false) {
                     }
                     failures = 0
                     off += w
+                    framesWritten += w / 2
                 }
+                measureLatency()
             }
         } catch (e: Throwable) {
             Log.e("AudioEngine", "audio thread crashed", e)
         } finally {
             running = false
+        }
+    }
+
+    @Volatile private var framesWritten = 0L
+    private val ts = android.media.AudioTimestamp()
+    private var lastMeasure = 0L
+
+    /**
+     * Seconds between rendering a sample and hearing it (output buffer, device, Bluetooth), measured
+     * from the track's own timestamps; null until the track has reported one.
+     */
+    @Volatile var latencySec: Double? = null
+        private set
+
+    private fun measureLatency() {
+        val now = System.nanoTime()
+        if (now - lastMeasure < 500_000_000L) return
+        lastMeasure = now
+        val t = track ?: return
+        try {
+            if (t.getTimestamp(ts) && ts.framePosition > 0) {
+                val presented = ts.framePosition + (now - ts.nanoTime) * SAMPLE_RATE / 1e9
+                val lat = (framesWritten - presented) / SAMPLE_RATE
+                if (lat in 0.0..2.0) latencySec = latencySec?.let { it * 0.7 + lat * 0.3 } ?: lat
+            }
+        } catch (_: Exception) {
         }
     }
 
@@ -124,6 +153,7 @@ class AudioEngine(context: Context, private val alarm: Boolean = false) {
             } catch (_: Exception) {
             }
         }
+        framesWritten = 0
         track = try {
             buildTrack().also { it.play() }
         } catch (e: Exception) {

@@ -303,7 +303,7 @@ private fun Hero(
                 if (timer != null && player.timerTotalMs > 0) {
                     Spacer(Modifier.height(8.dp))
                     val p = (timer.toFloat() / player.timerTotalMs).coerceIn(0f, 1f)
-                    Box(Modifier.fillMaxWidth(0.7f).height(4.dp).clip(RoundedCornerShape(2.dp)).background(Rain.Line)) {
+                    Box(Modifier.fillMaxWidth(0.7f).height(4.dp).clip(RoundedCornerShape(2.dp)).background(Rain.Track)) {
                         Box(Modifier.fillMaxWidth(p).height(4.dp).background(Rain.Drop))
                     }
                 }

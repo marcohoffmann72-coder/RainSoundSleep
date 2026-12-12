@@ -16,7 +16,14 @@ True-Peak ≤ −1 dBFS, Ogg Vorbis q7.
 | waves | [Crashing Waves - Pacific Ocean](https://freesound.org/s/817075/) | SecureSubset | CC0 |
 | crickets | [Crickets (close recording)](https://freesound.org/s/476672/) | felix.blume | CC0 |
 | birds | [Forest quiet atmosphere with some birds](https://freesound.org/s/414098/) | felix.blume | CC0 |
-| rain_soft, rain_heavy, rain_tent, rain_umbrella, rain_forest, fireplace, thunder_near_1–3 | Klangsammlung von [Moodist](https://github.com/remvze/moodist) | Pixabay / Freesound | Pixabay-Lizenz bzw. CC0 |
+| rain_heavy | [rain heavy constant on large plastic roof](https://freesound.org/s/406502/) | kyles | CC0 |
+| rain_tent | [heavy rain on a small tent](https://freesound.org/s/592997/) | Petrosilia | CC0 |
+| rain_forest | [Light rain in a field of bananas trees](https://freesound.org/s/512334/) | felix.blume | CC0 |
+| rain_woods | [rain in the forest atmo field recording](https://freesound.org/s/536843/) | Garuda1982 | CC0 |
+| rain_umbrella | [Rain Under Umbrella - Gutter Close](https://freesound.org/s/672721/) | DaniloSFX | CC0 |
+| rain_skylight | [Rain on the House Roof Window #001](https://freesound.org/s/833924/) | bassimat | CC0 |
+| fireplace | [(binaural) fire crackling](https://freesound.org/s/734248/) | yfjesse | CC0 |
+| rain_soft, thunder_near_1–3 | Klangsammlung von [Moodist](https://github.com/remvze/moodist) | Pixabay / Freesound | Pixabay-Lizenz bzw. CC0 |
 
 Bezogen über die Open-Source-Projekte omarchy-ambient (CC0-Schnitte), still-sounds, Blanket und Moodist.
 Synthetische Klänge (Endlos-Regen, Regenrinne, tiefes und rosa Rauschen, ferne Donner) erzeugt die App in Echtzeit.

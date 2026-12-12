@@ -463,3 +463,55 @@ class RoomVerb {
         }
     }
 }
+
+/** A soft singing-bowl tone (three inharmonic partials, slow decay) for breathing cues. */
+class Bell {
+    private val ratios = floatArrayOf(1f, 2.71f, 5.18f)
+    private val amps = floatArrayOf(1f, 0.32f, 0.1f)
+    private val decay = floatArrayOf(3.2f, 1.6f, 0.7f)
+    private val phase = FloatArray(6)
+    private val inc = FloatArray(6)
+    private val env = FloatArray(3)
+    private val mul = FloatArray(3)
+    private var level = 0f
+    private var attack = 1f
+    private val attackInc = 1f / (0.012f * SAMPLE_RATE)
+    private var active = false
+
+    fun strike(freq: Float, gain: Float) {
+        for (k in 0 until 3) {
+            val f = freq * ratios[k]
+            // left and right a hair apart: the tone floats gently
+            inc[k] = (2.0 * Math.PI * f / SAMPLE_RATE).toFloat()
+            inc[k + 3] = (2.0 * Math.PI * f * 1.0015 / SAMPLE_RATE).toFloat()
+            env[k] = amps[k]
+            mul[k] = kotlin.math.exp(-1.0 / (decay[k] * SAMPLE_RATE)).toFloat()
+        }
+        level = gain
+        attack = 0f
+        active = true
+    }
+
+    fun render(l: FloatArray, r: FloatArray, n: Int) {
+        if (!active) return
+        var sumEnv = 0f
+        for (i in 0 until n) {
+            if (attack < 1f) attack = minOf(1f, attack + attackInc)
+            var a = 0f
+            var b = 0f
+            for (k in 0 until 3) {
+                val e = env[k]
+                a += kotlin.math.sin(phase[k]) * e
+                b += kotlin.math.sin(phase[k + 3]) * e
+                phase[k] += inc[k]; if (phase[k] > 6.2831855f) phase[k] -= 6.2831855f
+                phase[k + 3] += inc[k + 3]; if (phase[k + 3] > 6.2831855f) phase[k + 3] -= 6.2831855f
+                env[k] = e * mul[k]
+            }
+            val g = level * attack
+            l[i] += a * g
+            r[i] += b * g
+        }
+        for (k in 0 until 3) sumEnv += env[k]
+        if (sumEnv < 1e-4f) active = false
+    }
+}

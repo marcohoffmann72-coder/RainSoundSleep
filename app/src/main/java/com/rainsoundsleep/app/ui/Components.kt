@@ -97,7 +97,9 @@ fun layerIcon(id: String): ImageVector = when (id) {
     "rain_rooftop" -> Icons.Rounded.House
     "rain_tent" -> Icons.Rounded.Cabin
     "rain_umbrella" -> Icons.Rounded.Umbrella
-    "rain_forest" -> Icons.Rounded.Forest
+    "rain_forest" -> Icons.Rounded.Park
+    "rain_woods" -> Icons.Rounded.Forest
+    "rain_skylight" -> Icons.Rounded.Roofing
     "wind" -> Icons.Rounded.Air
     "fireplace" -> Icons.Rounded.Fireplace
     "stream" -> Icons.Rounded.Waves
@@ -287,7 +289,7 @@ fun SectionTitle(text: String, modifier: Modifier = Modifier) {
     )
 }
 
-val CardShape = RoundedCornerShape(22.dp)
+val CardShape = RoundedCornerShape(26.dp)
 
 @Composable
 fun chipColors() = FilterChipDefaults.filterChipColors(

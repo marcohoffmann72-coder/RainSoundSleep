@@ -53,7 +53,13 @@ data class PlayerState(
 )
 
 /** A breathing rhythm: seconds for inhale, hold, exhale, hold. */
-data class BreathPattern(val name: String, val subtitle: String, val seconds: FloatArray) {
+data class BreathPattern(
+    val name: String,
+    val subtitle: String,
+    val seconds: FloatArray,
+    /** the second phase is a short extra in-breath (physiological sigh), not a hold */
+    val doubleInhale: Boolean = false,
+) {
     val perMinute: Float get() = 60f / seconds.sum()
 
     companion object {
@@ -62,6 +68,11 @@ data class BreathPattern(val name: String, val subtitle: String, val seconds: Fl
             BreathPattern("Entspannt", "4 s ein · 6 s aus – langes Ausatmen beruhigt", floatArrayOf(4f, 0f, 6f, 0f)),
             BreathPattern("4-7-8", "4 s ein · 7 s halten · 8 s aus – zum Einschlafen", floatArrayOf(4f, 7f, 8f, 0f)),
             BreathPattern("Box", "4 · 4 · 4 · 4 – Fokus bei Anspannung", floatArrayOf(4f, 4f, 4f, 4f)),
+            BreathPattern(
+                "Seufzer-Atmung",
+                "2 s ein · 1 s nachatmen · 6 s aus – senkte in einer Stanford-Studie (2023) Angst und hob die Stimmung stärker als Meditation",
+                floatArrayOf(2.5f, 1f, 6f, 0f), doubleInhale = true,
+            ),
         )
     }
 }
@@ -288,6 +299,7 @@ class PlaybackController(
         if (mix.thunderOn || mix.activeLayerCount == 0) play(Presets.breath)
         else if (!_state.value.isPlaying) play()
         m.breathPattern = pattern.seconds.copyOf()
+        m.breathDouble = pattern.doubleInhale
         m.restartBreath()
         m.breathOn = true
         val ms = minutes * 60_000L
@@ -306,7 +318,7 @@ class PlaybackController(
     fun breathPhase(): Pair<Int, Float> = engine.mixer.breathStage to engine.mixer.breathProgress
 
     /** Rendering runs ahead of what is heard by about the output buffer (~250 ms) plus the device latency. */
-    fun breathClock(): Pair<com.rainsoundsleep.app.audio.Mixer.BreathStamp?, Double> = engine.mixer.breathStamp to 0.28
+    fun breathClock(): Pair<com.rainsoundsleep.app.audio.Mixer.BreathStamp?, Double> = engine.mixer.breathStamp to (engine.latencySec ?: 0.28)
 
     fun strikeThunder() {
         if (!_state.value.isPlaying) return
@@ -325,6 +337,7 @@ class PlaybackController(
         // a phone speaker is mono: the wide voice would partly cancel there
         engine.mixer.spread = if (s.speakerMode) minOf(s.soundSpread, 0.3f) else s.soundSpread
         engine.mixer.room.amount = s.soundRoom
+        engine.mixer.breathCue = s.breathCue
     }
 
     private var volumeJob: Job? = null

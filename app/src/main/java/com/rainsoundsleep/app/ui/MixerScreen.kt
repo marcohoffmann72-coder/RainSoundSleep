@@ -217,7 +217,7 @@ private fun LayerRow(def: LayerDef, volume: Float, onChange: (Float) -> Unit) {
             }
             Slider(
                 value = volume, onValueChange = onChange,
-                colors = SliderDefaults.colors(inactiveTrackColor = Rain.Line),
+                colors = SliderDefaults.colors(inactiveTrackColor = Rain.Track),
             )
         }
     }
@@ -242,6 +242,6 @@ fun LabeledSlider(label: String, value: Float, valueText: String, onChange: (Flo
             Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
             Text(valueText, style = MaterialTheme.typography.bodyMedium, color = Rain.TextDim)
         }
-        Slider(value = value, onValueChange = onChange, colors = SliderDefaults.colors(inactiveTrackColor = Rain.Line))
+        Slider(value = value, onValueChange = onChange, colors = SliderDefaults.colors(inactiveTrackColor = Rain.Track))
     }
 }

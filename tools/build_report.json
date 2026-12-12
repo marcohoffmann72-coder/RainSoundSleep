@@ -2,22 +2,22 @@
  "rain_roof": {
   "src": "omarchy-rain.ogg",
   "window": [
-   17.0,
-   117.0
+   0.0,
+   120.0
   ],
-  "seconds": 100.0,
-  "loudness_in": -20.7,
-  "peak_db": -4.2
+  "seconds": 120.0,
+  "loudness_in": -20.9,
+  "peak_db": -4.0
  },
  "rain_window": {
   "src": "omarchy-window.ogg",
   "window": [
-   84.0,
-   184.0
+   68.0,
+   188.0
   ],
-  "seconds": 100.0,
-  "loudness_in": -22.6,
-  "peak_db": -2.2
+  "seconds": 120.0,
+  "loudness_in": -22.4,
+  "peak_db": -2.4
  },
  "rain_storm": {
   "src": "omarchy-storm.ogg",
@@ -29,39 +29,51 @@
  "rain_soft": {
   "src": "moodist-light-rain.mp3",
   "window": [
-   48.0,
-   148.0
+   0.0,
+   120.0
   ],
-  "seconds": 100.0,
-  "loudness_in": -30.3,
+  "seconds": 120.0,
+  "loudness_in": -30.4,
   "peak_db": -1.0
  },
  "rain_heavy": {
-  "src": "moodist-heavy-rain.mp3",
-  "window": null,
-  "seconds": 21.8,
-  "loudness_in": -19.6,
-  "peak_db": -4.7
+  "src": "fs-406502-heavy-rain-plastic-roof.ogg",
+  "window": [
+   25.0,
+   145.0
+  ],
+  "seconds": 120.0,
+  "loudness_in": -26.5,
+  "peak_db": -9.2
  },
  "rain_tent": {
-  "src": "moodist-rain-on-tent.mp3",
-  "window": null,
-  "seconds": 82.6,
-  "loudness_in": -31.3,
+  "src": "fs-592997-heavy-rain-small-tent.ogg",
+  "window": [
+   622.0,
+   742.0
+  ],
+  "seconds": 120.0,
+  "loudness_in": -32.1,
   "peak_db": -1.0
  },
  "rain_forest": {
-  "src": "moodist-rain-on-leaves.mp3",
-  "window": null,
-  "seconds": 42.2,
-  "loudness_in": -42.6,
+  "src": "fs-512334-light-rain-banana-trees.ogg",
+  "window": [
+   22.0,
+   142.0
+  ],
+  "seconds": 120.0,
+  "loudness_in": -26.4,
   "peak_db": -1.0
  },
  "rain_umbrella": {
-  "src": "moodist-rain-on-umbrella.mp3",
-  "window": null,
-  "seconds": 26.6,
-  "loudness_in": -34.5,
+  "src": "fs-672721-rain-under-umbrella.ogg",
+  "window": [
+   112.0,
+   232.0
+  ],
+  "seconds": 120.0,
+  "loudness_in": -37.2,
   "peak_db": -1.0
  },
  "rain_rooftop": {
@@ -74,12 +86,12 @@
  "rain_garden": {
   "src": "blanket-rain.ogg",
   "window": [
-   12.0,
-   112.0
+   2.0,
+   122.0
   ],
-  "seconds": 100.0,
-  "loudness_in": -26.9,
-  "peak_db": -2.2
+  "seconds": 120.0,
+  "loudness_in": -27.1,
+  "peak_db": -2.0
  },
  "wind": {
   "src": "omarchy-wind.ogg",
@@ -92,13 +104,13 @@
   "peak_db": -5.9
  },
  "fireplace": {
-  "src": "moodist-campfire.mp3",
+  "src": "fs-734248-binaural-fire.ogg",
   "window": [
-   17.0,
-   107.0
+   29.0,
+   149.0
   ],
-  "seconds": 90.0,
-  "loudness_in": -35.1,
+  "seconds": 120.0,
+  "loudness_in": -32.7,
   "peak_db": -1.0
  },
  "stream": {
@@ -230,5 +242,25 @@
   "seconds": 90.0,
   "loudness_in": -36.2,
   "peak_db": -7.5
+ },
+ "rain_woods": {
+  "src": "fs-536843-rain-in-the-forest.ogg",
+  "window": [
+   115.0,
+   235.0
+  ],
+  "seconds": 120.0,
+  "loudness_in": -44.2,
+  "peak_db": -1.0
+ },
+ "rain_skylight": {
+  "src": "fs-833924-rain-roof-window.ogg",
+  "window": [
+   50.0,
+   170.0
+  ],
+  "seconds": 120.0,
+  "loudness_in": -29.4,
+  "peak_db": -1.0
  }
 }

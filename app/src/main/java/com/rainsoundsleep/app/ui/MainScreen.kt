@@ -160,7 +160,7 @@ fun MainScreen(vm: MainViewModel) {
         return
     }
     if (diaryOpen) {
-        Box(Modifier.fillMaxSize().background(Rain.background)) {
+        Box(Modifier.fillMaxSize().auroraBackground()) {
             val wake = AlarmScheduler.nextAlarm(alarms, System.currentTimeMillis())?.second?.let {
                 val t = java.time.Instant.ofEpochMilli(it).atZone(java.time.ZoneId.systemDefault())
                 com.rainsoundsleep.app.data.DiaryEntry.relMin(t.hour, t.minute)
@@ -176,7 +176,7 @@ fun MainScreen(vm: MainViewModel) {
     }
     if (favoritesOpen) {
         BackHandler { favoritesOpen = false }
-        Box(Modifier.fillMaxSize().background(Rain.background).statusBarsPadding()) {
+        Box(Modifier.fillMaxSize().auroraBackground().statusBarsPadding()) {
             Column {
                 IconButton(onClick = { favoritesOpen = false }, modifier = Modifier.padding(start = 8.dp, top = 4.dp)) {
                     Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Zurück")
@@ -191,7 +191,7 @@ fun MainScreen(vm: MainViewModel) {
     Scaffold(
         containerColor = Color.Transparent,
         contentColor = Rain.Text,
-        modifier = Modifier.fillMaxSize().background(Rain.background),
+        modifier = Modifier.fillMaxSize().auroraBackground(),
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         bottomBar = { GlassBar(tab, onSelect = { tab = it }, alarmBadge = alarms.any { it.enabled }) },
     ) { padding ->
@@ -332,7 +332,7 @@ private val credits = listOf(
 
 @Composable
 private fun CreditsScreen(onBack: () -> Unit) {
-    Box(Modifier.fillMaxSize().background(Rain.background)) {
+    Box(Modifier.fillMaxSize().auroraBackground()) {
         SceneArt("rain", Modifier.fillMaxWidth().height(320.dp), dim = 0.3f)
         LazyColumn(
             Modifier.fillMaxSize(),

@@ -50,8 +50,8 @@ fun artKeyFor(mix: Mix): String {
     return when {
         mix.thunderOn && mix.thunderDistance < 0.4f -> "bolt"
         mix.thunderOn -> "storm"
-        top == "rain_window" -> "window"
-        top == "rain_tent" || top == "rain_forest" -> "tent"
+        top == "rain_window" || top == "rain_skylight" -> "window"
+        top == "rain_tent" || top == "rain_forest" || top == "rain_woods" -> "tent"
         top == "fireplace" -> "fire"
         top == "rain_rooftop" || top == "rain_roof" -> "home"
         top == "rain_umbrella" -> "umbrella"

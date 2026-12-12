@@ -22,7 +22,7 @@ object Presets {
         Mix(
             id = "preset_zelt", name = "Zelt im Wald", icon = "tent",
             description = "Trommeln auf der Plane, fernes Grollen",
-            volumes = mapOf("rain_tent" to 0.7f, "rain_forest" to 0.5f, "wind" to 0.18f),
+            volumes = mapOf("rain_tent" to 0.65f, "rain_woods" to 0.5f, "wind" to 0.15f),
             thunderOn = true, thunderLevel = 0.5f, thunderFrequency = 0.2f, thunderDistance = 0.85f, liveliness = 0.55f,
         ),
         Mix(
@@ -70,6 +70,16 @@ object Presets {
             id = "preset_sommernacht", name = "Sommernacht", icon = "night",
             description = "Der Regen lässt nach, die Grillen kommen",
             volumes = mapOf("rain_soft" to 0.5f, "crickets" to 0.4f, "synth_drips" to 0.2f), liveliness = 0.3f,
+        ),
+        Mix(
+            id = "preset_dachfenster", name = "Unterm Dachfenster", icon = "window",
+            description = "Im warmen Bett, der Regen trommelt aufs Fenster über dir",
+            volumes = mapOf("rain_skylight" to 0.75f, "rain_roof" to 0.25f), indoor = 0.1f, liveliness = 0.35f,
+        ),
+        Mix(
+            id = "preset_regenwald", name = "Grüner Regen", icon = "tent",
+            description = "Feiner Regen auf großen Blättern, tief im Wald",
+            volumes = mapOf("rain_forest" to 0.7f, "rain_woods" to 0.45f, "synth_drips" to 0.12f), liveliness = 0.4f,
         ),
         Mix(
             id = "preset_hafen", name = "Sicherer Hafen", icon = "harbor",

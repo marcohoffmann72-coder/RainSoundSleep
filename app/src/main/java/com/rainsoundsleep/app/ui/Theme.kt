@@ -11,13 +11,21 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import com.rainsoundsleep.app.R
 
 object Rain {
     val Night = Color(0xFF060A12)
     val Deep = Color(0xFF0B1424)
-    val Card = Color(0xFF111C30)
+    // cards are frosted glass: the aurora behind shines softly through
+    val Card = Color(0xD0101B30)
     val CardHigh = Color(0xFF17243C)
-    val Line = Color(0xFF22314D)
+    val Line = Color(0x24C8DCFF)
+    val Track = Color(0xFF26354F)
     val Drop = Color(0xFF6FA8FF)
     val DropSoft = Color(0xFF9CC3FF)
     val Storm = Color(0xFFB59CFF)
@@ -54,15 +62,51 @@ private val colors = darkColorScheme(
     outlineVariant = Color(0xFF1A2740),
 )
 
-private val type = Typography(
-    displaySmall = TextStyle(fontSize = 34.sp, fontWeight = FontWeight.Light, letterSpacing = (-0.5).sp),
-    headlineSmall = TextStyle(fontSize = 24.sp, fontWeight = FontWeight.Medium),
-    titleLarge = TextStyle(fontSize = 20.sp, fontWeight = FontWeight.SemiBold),
-    titleMedium = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.SemiBold),
-    bodyLarge = TextStyle(fontSize = 16.sp),
-    bodyMedium = TextStyle(fontSize = 14.sp),
-    labelLarge = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.Medium),
+/** Manrope (SIL Open Font License): calm, round and modern – used everywhere in the app. */
+val Manrope = FontFamily(
+    Font(R.font.manrope_light, FontWeight.Light),
+    Font(R.font.manrope_regular, FontWeight.Normal),
+    Font(R.font.manrope_medium, FontWeight.Medium),
+    Font(R.font.manrope_semibold, FontWeight.SemiBold),
+    Font(R.font.manrope_bold, FontWeight.Bold),
 )
+
+private val type = Typography().let { d ->
+    fun TextStyle.m() = copy(fontFamily = Manrope)
+    Typography(
+        displayLarge = d.displayLarge.m(),
+        displayMedium = d.displayMedium.m(),
+        displaySmall = TextStyle(fontFamily = Manrope, fontSize = 34.sp, fontWeight = FontWeight.Light, letterSpacing = (-0.8).sp),
+        headlineLarge = d.headlineLarge.m(),
+        headlineMedium = d.headlineMedium.m(),
+        headlineSmall = TextStyle(fontFamily = Manrope, fontSize = 24.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.3).sp),
+        titleLarge = TextStyle(fontFamily = Manrope, fontSize = 20.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.2).sp),
+        titleMedium = TextStyle(fontFamily = Manrope, fontSize = 16.sp, fontWeight = FontWeight.SemiBold),
+        titleSmall = d.titleSmall.m().copy(fontWeight = FontWeight.SemiBold),
+        bodyLarge = TextStyle(fontFamily = Manrope, fontSize = 16.sp, lineHeight = 23.sp),
+        bodyMedium = TextStyle(fontFamily = Manrope, fontSize = 14.sp, lineHeight = 20.sp),
+        bodySmall = d.bodySmall.m(),
+        labelLarge = TextStyle(fontFamily = Manrope, fontSize = 14.sp, fontWeight = FontWeight.SemiBold),
+        labelMedium = d.labelMedium.m().copy(fontWeight = FontWeight.SemiBold),
+        labelSmall = d.labelSmall.m().copy(fontWeight = FontWeight.SemiBold),
+    )
+}
+
+/** The app's backdrop: deep night with a faint aurora of the rain colours (drawn once, cached). */
+fun Modifier.auroraBackground(): Modifier = this.drawWithCache {
+    val w = size.width
+    val h = size.height
+    val base = Brush.verticalGradient(listOf(Color(0xFF0C1730), Rain.Night, Color(0xFF05080F)))
+    val teal = Brush.radialGradient(listOf(Color(0x2E4FD1B5), Color.Transparent), Offset(w * 0.05f, h * 0.02f), w * 0.95f)
+    val blue = Brush.radialGradient(listOf(Color(0x335B8CFF), Color.Transparent), Offset(w * 0.95f, h * 0.12f), w * 1.0f)
+    val violet = Brush.radialGradient(listOf(Color(0x1F9B7CFF), Color.Transparent), Offset(w * 0.6f, h * 0.55f), w * 0.9f)
+    onDrawBehind {
+        drawRect(base)
+        drawRect(teal)
+        drawRect(blue)
+        drawRect(violet)
+    }
+}
 
 @Composable
 fun RainTheme(content: @Composable () -> Unit) {

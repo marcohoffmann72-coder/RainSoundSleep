@@ -107,9 +107,11 @@ data class Settings(
     val speakerMode: Boolean = false,
     val nightComp: Boolean = false,
     /** second, wider voice for every recording: rain all around (0…1) */
-    val soundSpread: Float = 0.7f,
+    val soundSpread: Float = 0f,
     /** soft shared room (0…1) */
-    val soundRoom: Float = 0.4f,
+    val soundRoom: Float = 0f,
+    /** soft singing-bowl tone at each turn of the breath */
+    val breathCue: Boolean = true,
 ) {
     fun toJson(): String = JSONObject().apply {
         put("fadeInSec", fadeInSec); put("fadeOutSec", fadeOutSec); put("defaultTimerMin", defaultTimerMin)
@@ -119,7 +121,8 @@ data class Settings(
         put("bedtimeReminder", bedtimeReminder); put("sleepGoalMin", sleepGoalMin)
         put("soundBass", soundBass.toDouble()); put("soundTreble", soundTreble.toDouble()); put("soundWidth", soundWidth.toDouble())
         put("crossfeed", crossfeed); put("speakerMode", speakerMode); put("nightComp", nightComp)
-        put("soundSpread", soundSpread.toDouble()); put("soundRoom", soundRoom.toDouble())
+        put("soundSpread", soundSpread.toDouble()); put("soundRoom", soundRoom.toDouble()); put("breathCue", breathCue)
+        put("soundRev", 2)
     }.toString()
 
     companion object {
@@ -148,8 +151,10 @@ data class Settings(
                     crossfeed = o.optBoolean("crossfeed", false),
                     speakerMode = o.optBoolean("speakerMode", false),
                     nightComp = o.optBoolean("nightComp", false),
-                    soundSpread = o.optDouble("soundSpread", 0.7).toFloat().coerceIn(0f, 1f),
-                    soundRoom = o.optDouble("soundRoom", 0.4).toFloat().coerceIn(0f, 1f),
+                    // before revision 2 these were on by default; listeners found the plain recordings nicer
+                    soundSpread = if (o.optInt("soundRev", 1) < 2) 0f else o.optDouble("soundSpread", 0.0).toFloat().coerceIn(0f, 1f),
+                    soundRoom = if (o.optInt("soundRev", 1) < 2) 0f else o.optDouble("soundRoom", 0.0).toFloat().coerceIn(0f, 1f),
+                    breathCue = o.optBoolean("breathCue", true),
                 )
             } catch (_: Exception) {
                 Settings()

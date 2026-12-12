@@ -1,7 +1,9 @@
 package com.rainsoundsleep.app.audio
 
 import java.util.concurrent.ConcurrentHashMap
+import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.ln
 import kotlin.math.max
@@ -45,6 +47,8 @@ class Mixer(
     /** Seconds for inhale, hold, exhale, hold. */
     @Volatile var breathPattern = floatArrayOf(4f, 0f, 6f, 0f)
     @Volatile var breathOn = false
+    /** physiological sigh: phase 1 is a short second in-breath instead of a hold */
+    @Volatile var breathDouble = false
     private val breathDepth = Smoother(2f)
     private var breathT = 0.0
     /** Current stage 0 inhale, 1 hold, 2 exhale, 3 hold; and progress 0..1 within it (for the UI). */
@@ -58,7 +62,7 @@ class Mixer(
     }
 
     /** Position in the breathing cycle (s) and when it was rendered (System.nanoTime), for a smooth UI clock. */
-    class BreathStamp(val cycleSec: Double, val atNanos: Long, val pattern: FloatArray)
+    class BreathStamp(val cycleSec: Double, val atNanos: Long, val pattern: FloatArray, val double: Boolean)
 
     @Volatile var breathStamp: BreathStamp? = null
         private set
@@ -218,10 +222,11 @@ class Mixer(
         java.util.Arrays.fill(inL, 0, n, 0f)
         java.util.Arrays.fill(inR, 0, n, 0f)
 
-        val live = liveliness.coerceIn(0f, 1f)
+        val breathing = breathBlock(n)
+        // while breathing, the rain's own swells would blur the rhythm: it becomes steady
+        val live = liveliness.coerceIn(0f, 1f) * (1f - 0.85f * breathDepthNow)
         val shower = showerDrift.nextBlock(n) * live * 2.5f
         swellDb *= exp(-n / (14f * SAMPLE_RATE))
-        val breathDb = breathBlock(n)
 
         fadeRequest?.let { req ->
             fadeRequest = null
@@ -243,7 +248,7 @@ class Mixer(
             val vol = volumes[layer.def.id] ?: 0f
             val drift = layer.drift.nextBlock(n) * live * 3f
             var db = drift
-            if (layer.isRain) db += shower + swellDb + breathDb
+            if (layer.isRain) db += shower + swellDb
             val target = sliderToGain(vol) * layer.calib * dbToGain(db)
             layer.gain.target = target
             if (layer.texture != null && layer.texture.pcm == null && target > 1e-6f) {
@@ -267,6 +272,8 @@ class Mixer(
             layer.texture?.spread = spread
             if (snapLayers) layer.gain.snap(target)
             for (i in 0 until n) gains[i] = layer.gain.next()
+            // the breath acts sample-exact on the rain (no smoothing lag): heard exactly when shown
+            if (breathing && layer.isRain) for (i in 0 until n) gains[i] *= breathGain[i]
             val dstL = if (layer.def.inside) inL else outL
             val dstR = if (layer.def.inside) inR else outR
             val tamer = layer.tamer
@@ -297,6 +304,8 @@ class Mixer(
             }
         }
         thunder.render(outL, outR, n)
+        if (breathing || breathLpOn) breathFilter(n)
+        bell.render(outL, outR, n)
 
         if (holdFrames >= 0) {
             holdFrames += n
@@ -428,14 +437,47 @@ class Mixer(
         }
     }
 
-    private fun breathBlock(n: Int): Float {
+    /** 0 … 1: how present the breathing is (fades in and out). */
+    private var breathDepthNow = 0f
+    private val breathGain = FloatArray(maxBlock)
+    private var breathLevelLast = 0.5f
+    private var lastStage = -1
+    private val breathLp = Array(4) { Biquad() }
+    private var breathLpOn = false
+    private var breathCutoffLast = -1f
+    @Volatile var breathCue = true
+    private val bell = Bell()
+
+    /** Breath level 0 (fully out) … 1 (fully in) at cycle time [t]; sine-eased like the orb on screen. */
+    private fun breathLevel(p: FloatArray, t0: Float): Float {
+        var t = t0
+        var stage = 0
+        while (stage < 3 && t >= p[stage]) {
+            t -= p[stage]; stage++
+        }
+        val prog = if (p[stage] > 0f) (t / p[stage]).coerceIn(0f, 1f) else 1f
+        val e = (0.5f - 0.5f * cos(PI.toFloat() * prog))
+        return when (stage) {
+            0 -> if (breathDouble) 0.8f * e else e
+            1 -> if (breathDouble) 0.8f + 0.2f * e else 1f
+            2 -> 1f - e
+            else -> 0f
+        }
+    }
+
+    /** Advances the breathing clock; fills [breathGain] for the rain. Returns whether breathing is audible. */
+    private fun breathBlock(n: Int): Boolean {
         breathDepth.target = if (breathOn) 1f else 0f
         val depth = breathDepth.nextBlock(n)
-        if (depth < 0.001f && !breathOn) return 0f
+        breathDepthNow = depth
+        if (depth < 0.001f && !breathOn) {
+            lastStage = -1
+            return false
+        }
         val p = breathPattern
         val total = p.sum().coerceAtLeast(1f)
         breathT = (breathT + n.toDouble() / SAMPLE_RATE) % total
-        breathStamp = BreathStamp(breathT, System.nanoTime(), p)
+        breathStamp = BreathStamp(breathT, System.nanoTime(), p, breathDouble)
         var t = breathT.toFloat()
         var stage = 0
         while (stage < 3 && t >= p[stage]) {
@@ -444,14 +486,46 @@ class Mixer(
         val prog = if (p[stage] > 0f) (t / p[stage]).coerceIn(0f, 1f) else 1f
         breathStage = stage
         breathProgress = prog
-        // rain swells while breathing in and softens while breathing out
-        val level = when (stage) {
-            0 -> Xfade.fadeIn(prog) * Xfade.fadeIn(prog)
-            1 -> 1f
-            2 -> Xfade.fadeOut(prog) * Xfade.fadeOut(prog)
-            else -> 0f
+        if (stage != lastStage) {
+            // a soft singing-bowl tone marks the turn: higher to breathe in, lower to breathe out
+            if (lastStage != -1 && breathCue && breathOn) when (stage) {
+                0 -> bell.strike(587.3f, 0.032f)
+                1 -> if (breathDouble) bell.strike(784f, 0.018f)
+                2 -> bell.strike(440f, 0.03f)
+            }
+            lastStage = stage
         }
-        return (level - 0.5f) * 10f * depth
+        // rain swells while breathing in and softens while breathing out: ±7 dB, sample-exact
+        val level = breathLevel(p, breathT.toFloat())
+        val from = breathLevelLast
+        for (i in 0 until n) {
+            val l = from + (level - from) * (i + 1) / n
+            breathGain[i] = dbToGain((l - 0.5f) * 14f * depth)
+        }
+        breathLevelLast = level
+        return true
+    }
+
+    /** Darker when breathing out, open and bright when breathing in – like a wave coming and going. */
+    private fun breathFilter(n: Int) {
+        val depth = breathDepthNow
+        if (depth < 0.002f) {
+            if (breathLpOn) { breathLp.forEach { it.reset() }; breathLpOn = false; breathCutoffLast = -1f }
+            return
+        }
+        breathLpOn = true
+        val lv = breathLevelLast
+        val full = ln(2200f) + (ln(17000f) - ln(2200f)) * lv
+        val cutoff = exp(ln(20000f) + (full - ln(20000f)) * depth)
+        if (abs(cutoff - breathCutoffLast) > 1f) {
+            breathLp[0].lowpass(cutoff, 0.6f); breathLp[1].lowpass(cutoff, 0.6f)
+            breathLp[2].lowpass(cutoff, 0.6f); breathLp[3].lowpass(cutoff, 0.6f)
+            breathCutoffLast = cutoff
+        }
+        for (i in 0 until n) {
+            outL[i] = breathLp[1].process(breathLp[0].process(outL[i]))
+            outR[i] = breathLp[3].process(breathLp[2].process(outR[i]))
+        }
     }
 
     companion object {
@@ -459,10 +533,11 @@ class Mixer(
         /** +4 dB: the spiky recordings are tamed now, so there is room for a fuller level. */
         private val OUTPUT_GAIN = dbToGain(4f)
         private const val UNLOAD_AFTER = 60 * SAMPLE_RATE
-        /** Layer → allowed crest above the median level (dB). The fire keeps more of its crackle. */
+        /** Layer → allowed crest above the median level (dB). */
         private val TAMED = mapOf(
-            "rain_forest" to 22f, "rain_tent" to 22f, "rain_umbrella" to 22f, "rain_soft" to 22f,
-            "fireplace" to 30f,
+            // only the rare, startling extremes: the drops themselves keep their life
+            "rain_forest" to 26f, "rain_tent" to 26f, "rain_umbrella" to 26f, "rain_soft" to 26f,
+            "rain_woods" to 26f, "rain_skylight" to 26f, "fireplace" to 30f,
         )
         private const val MAX_HOLD = SAMPLE_RATE * 3 / 2
     }
