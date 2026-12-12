@@ -21,10 +21,12 @@ import androidx.compose.material.icons.rounded.AllInclusive
 import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Cabin
+import androidx.compose.material.icons.rounded.Eco
 import androidx.compose.material.icons.rounded.Cloud
 import androidx.compose.material.icons.rounded.Fireplace
 import androidx.compose.material.icons.rounded.Forest
 import androidx.compose.material.icons.rounded.Grain
+import androidx.compose.material.icons.rounded.Sailing
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.House
 import androidx.compose.material.icons.rounded.Opacity
@@ -100,6 +102,8 @@ fun layerIcon(id: String): ImageVector = when (id) {
     "rain_forest" -> Icons.Rounded.Park
     "rain_woods" -> Icons.Rounded.Forest
     "rain_skylight" -> Icons.Rounded.Roofing
+    "rain_leaves" -> Icons.Rounded.Eco
+    "rain_coast" -> Icons.Rounded.Sailing
     "wind" -> Icons.Rounded.Air
     "fireplace" -> Icons.Rounded.Fireplace
     "stream" -> Icons.Rounded.Waves

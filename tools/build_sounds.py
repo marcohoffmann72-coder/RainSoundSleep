@@ -8,8 +8,8 @@ Usage:  python3 tools/build_sounds.py <raw-dir> <out-dir> [only-ids...]
 * for loops: finds the most even window of the wanted length (no knocks,
   thumps or loudness jumps), so the in-app granular player can build an
   endless, non-repeating texture from it,
-* for thunder: cuts single strikes / rolls, optionally low-passes the rain
-  bed away, adds clean fades,
+* for thunder: cuts single cracks / strikes / rolls (full band, no filter),
+  adds clean fades, matches the loudest 4 s of every clip,
 * normalises loudness (EBU R128) and keeps true peaks below -1 dBFS,
 * encodes Ogg Vorbis q7 (~224 kbit/s), 48 kHz, stereo.
 
@@ -42,6 +42,10 @@ LOOPS = [
     ("rain_skylight", "fs-833924-rain-roof-window.ogg", dict(length=120)),
     ("rain_rooftop", "rooftop.ogg", dict()),
     ("rain_garden", "blanket-rain.ogg", dict(length=120)),
+    # bright, close and even (near pink noise up to 16 kHz). Mono original: the right channel is
+    # the same rain 41 s later, which is uncorrelated noise – a natural, wide stereo image
+    ("rain_leaves", "fs-874301-rain-close-leaves.ogg", dict(length=120, decorrelate=41.0, filter="highpass=f=60:poles=2")),
+    ("rain_coast", "fs-571005-rain-distant-ocean.ogg", dict(length=120)),
     # --- atmosphere ---
     ("wind", "omarchy-wind.ogg", dict(length=90)),
     # the close binaural fire has a strong low roar (+28 dB at 63 Hz): kept warm, not booming
@@ -52,23 +56,30 @@ LOOPS = [
     ("birds", "omarchy-birds.ogg", dict(length=90)),
 ]
 
-# thunder one-shots: (id, file, start, end, lowpass_hz or None)
+# thunder one-shots: (id, file, start, end). Full-band field recordings (Freesound, CC0), cut to
+# single events, never low-passed or re-pitched: distance comes from choosing a near crack, a
+# heavy mid-distance strike or a far roll, plus a gentle filter in the app.
 THUNDER = [
-    ("thunder_near_1", "moodist-thunder.mp3", 0.4, 20.6, None),
-    ("thunder_near_2", "moodist-thunder.mp3", 20.8, 40.6, None),
-    ("thunder_near_3", "moodist-thunder.mp3", 40.6, 68.4, None),
-    # rolls from a real thunderstorm; low-passed so that the rain of that
-    # recording does not compete with the rain the user picked
-    ("thunder_roll_1", "omarchy-storm.ogg", 81.0, 105.0, 1400),
-    ("thunder_roll_2", "omarchy-storm.ogg", 141.5, 161.0, 1400),
-    ("thunder_roll_3", "omarchy-storm.ogg", 182.5, 203.0, 1400),
-    ("thunder_roll_4", "omarchy-storm.ogg", 229.5, 262.0, 1600),
-    ("thunder_roll_5", "omarchy-storm.ogg", 271.0, 304.0, 1600),
-    ("thunder_roll_6", "omarchy-storm.ogg", 317.0, 337.0, 1400),
+    ("thunder_near_1", "fs-434359-thunder.ogg", 1.4, 24.0),
+    ("thunder_near_2", "fs-195259-thunder.ogg", 1.0, 22.0),
+    ("thunder_near_3", "fs-195259-thunder.ogg", 96.8, 118.0),
+    ("thunder_near_4", "fs-194364-thunder.ogg", 13.0, 34.0),
+    ("thunder_near_5", "fs-267551-thunder.ogg", 0.9, 24.0),
+    ("thunder_near_6", "fs-128307-thunder.ogg", 0.0, 22.0),
+    ("thunder_near_7", "fs-546677-thunder.ogg", 4.6, 24.0),
+    ("thunder_near_8", "fs-546677-thunder.ogg", 40.7, 60.0),
+    ("thunder_mid_1", "fs-446753-thunder.ogg", 0.5, 40.0),
+    ("thunder_mid_2", "fs-572443-thunder.ogg", 37.5, 62.0),
+    ("thunder_mid_3", "fs-717890-thunder.ogg", 128.0, 152.0),
+    ("thunder_far_1", "fs-572443-thunder.ogg", 1.0, 23.0),
+    ("thunder_far_2", "fs-717890-thunder.ogg", 2.0, 30.0),
+    ("thunder_far_3", "fs-717890-thunder.ogg", 176.0, 204.0),
+    ("thunder_far_4", "fs-717890-thunder.ogg", 54.0, 80.0),
+    ("thunder_far_5", "fs-195259-thunder.ogg", 69.0, 94.0),
 ]
 
 LOOP_LUFS = -23.0
-THUNDER_LUFS = -20.0      # integrated over the clip
+THUNDER_LUFS = -15.0      # loudest 4 s of each clip, so cracks and rolls are comparable
 PEAK_LIMIT = 10 ** (-1.0 / 20)
 
 
@@ -130,6 +141,18 @@ def normalise(x, lufs):
     return y, loud, 20 * np.log10(np.abs(y).max())
 
 
+def normalise_loudest(x, lufs, win=4.0):
+    """Normalise so that the loudest `win` seconds reach `lufs` (peaks capped)."""
+    meter = pyln.Meter(SR)
+    hop, w = int(0.5 * SR), int(win * SR)
+    loud = max(meter.integrated_loudness(x[i:i + w]) for i in range(0, max(1, len(x) - w), hop))
+    y = x * 10 ** ((lufs - loud) / 20)
+    peak = np.abs(y).max()
+    if peak > PEAK_LIMIT:
+        y *= PEAK_LIMIT / peak
+    return y, loud, 20 * np.log10(np.abs(y).max())
+
+
 def encode(x, out):
     tmp = out + ".wav"
     sf.write(tmp, x.astype(np.float32), SR, subtype="FLOAT")
@@ -144,6 +167,9 @@ def main(raw, outdir, only=None):
         if only and sid not in only:
             continue
         x = decode(os.path.join(raw, f), opt.get("filter"))
+        if "decorrelate" in opt:
+            off = int(opt["decorrelate"] * SR)
+            x = np.stack([x[:-off, 0], x[off:, 0]], axis=1)
         a = b = None
         if "segments" in opt:
             x = equal_power_join([x[int(a * SR):int(b * SR)] for a, b in opt["segments"]])
@@ -156,15 +182,20 @@ def main(raw, outdir, only=None):
         report[sid] = dict(src=f, window=None if a is None else [a / SR, b / SR], seconds=round(len(y) / SR, 1),
                            loudness_in=round(loud, 1), peak_db=round(pk, 1))
         print(sid, report[sid], flush=True)
-    for sid, f, a, b, lp in THUNDER:
+    for sid, f, a, b in THUNDER:
         if only and sid not in only:
             continue
-        filt = f"lowpass=f={lp}:poles=2,lowpass=f={lp}:poles=2" if lp else None
-        x = decode(os.path.join(raw, f), filt)[int(a * SR):int(b * SR)]
-        fi, fo = int(0.25 * SR), int(2.0 * SR)
+        x = decode(os.path.join(raw, f))[int(a * SR):int(b * SR)]
+        # drop the inaudible tail (> 36 dB under the loudest 100 ms; rain covers it): saves memory
+        db, _ = frame_db(x, SR // 10)
+        loud_frames = np.nonzero(db > db.max() - 36)[0]
+        x = x[:min(len(x), (loud_frames[-1] + 15) * (SR // 10))]
+        # a crack must keep its attack: 8 ms in; rolls fade in gently
+        fi = int((0.15 if "546677" in f else 0.008 if "_near_" in sid else 0.3) * SR)
+        fo = int(2.5 * SR)
         x[:fi] *= np.linspace(0, 1, fi)[:, None] ** 2
         x[-fo:] *= np.linspace(1, 0, fo)[:, None] ** 2
-        y, loud, pk = normalise(x, THUNDER_LUFS)
+        y, loud, pk = normalise_loudest(x, THUNDER_LUFS)
         encode(y, os.path.join(outdir, sid + ".ogg"))
         report[sid] = dict(src=f, window=[a, b], seconds=round(len(y) / SR, 1), loudness_in=round(loud, 1),
                            peak_db=round(pk, 1))

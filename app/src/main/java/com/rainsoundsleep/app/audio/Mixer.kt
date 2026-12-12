@@ -67,7 +67,12 @@ class Mixer(
     @Volatile var breathStamp: BreathStamp? = null
         private set
 
-    val thunder = ThunderEngine(rng) { id -> pcmIfReady(id) ?: run { requestPcm(id) {}; null } }
+    val thunder = ThunderEngine(
+        rng,
+        clipProvider = { id -> pcmIfReady(id) ?: run { requestPcm(id) {}; null } },
+        load = { id -> requestPcm(id) {} },
+        unload = { id -> releasePcm(id) },
+    )
 
     fun setVolumes(map: Map<String, Float>) {
         for (def in SoundCatalog.layers) volumes[def.id] = (map[def.id] ?: 0f).coerceIn(0f, 1f)
@@ -294,13 +299,13 @@ class Mixer(
             thunderOffFrames = 0
             if (!thunderLoaded) {
                 thunderLoaded = true
-                (SoundCatalog.thunderNear + SoundCatalog.thunderRolls).forEach { requestPcm(it) {} }
+                thunder.loadClips()
             }
         } else if (thunderLoaded) {
             thunderOffFrames += n
             if (thunderOffFrames > UNLOAD_AFTER) {
                 thunderLoaded = false
-                (SoundCatalog.thunderNear + SoundCatalog.thunderRolls).forEach { releasePcm(it) }
+                thunder.unloadClips()
             }
         }
         thunder.render(outL, outR, n)
@@ -537,7 +542,9 @@ class Mixer(
         private val TAMED = mapOf(
             // only the rare, startling extremes: the drops themselves keep their life
             "rain_forest" to 26f, "rain_tent" to 26f, "rain_umbrella" to 26f, "rain_soft" to 26f,
-            "rain_woods" to 26f, "rain_skylight" to 26f, "fireplace" to 30f,
+            "rain_woods" to 26f, "rain_skylight" to 26f, "rain_coast" to 26f, "fireplace" to 30f,
+            // very close drops on leaves: only the loudest few are rounded off
+            "rain_leaves" to 18f,
         )
         private const val MAX_HOLD = SAMPLE_RATE * 3 / 2
     }

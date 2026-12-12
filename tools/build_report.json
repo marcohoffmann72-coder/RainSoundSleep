@@ -124,94 +124,34 @@
   "peak_db": -7.8
  },
  "thunder_near_1": {
-  "src": "moodist-thunder.mp3",
+  "src": "fs-434359-thunder.ogg",
   "window": [
-   0.4,
-   20.6
+   1.4,
+   24.0
   ],
-  "seconds": 20.2,
-  "loudness_in": -20.0,
-  "peak_db": -2.2
+  "seconds": 21.1,
+  "loudness_in": -10.6,
+  "peak_db": -2.7
  },
  "thunder_near_2": {
-  "src": "moodist-thunder.mp3",
+  "src": "fs-195259-thunder.ogg",
   "window": [
-   20.8,
-   40.6
+   1.0,
+   22.0
   ],
-  "seconds": 19.8,
-  "loudness_in": -21.6,
-  "peak_db": -1.0
- },
- "thunder_near_3": {
-  "src": "moodist-thunder.mp3",
-  "window": [
-   40.6,
-   68.4
-  ],
-  "seconds": 27.8,
-  "loudness_in": -21.7,
-  "peak_db": -1.0
- },
- "thunder_roll_1": {
-  "src": "omarchy-storm.ogg",
-  "window": [
-   81.0,
-   105.0
-  ],
-  "seconds": 24.0,
-  "loudness_in": -31.6,
-  "peak_db": -1.0
- },
- "thunder_roll_2": {
-  "src": "omarchy-storm.ogg",
-  "window": [
-   141.5,
-   161.0
-  ],
-  "seconds": 19.5,
-  "loudness_in": -37.1,
-  "peak_db": -1.0
- },
- "thunder_roll_3": {
-  "src": "omarchy-storm.ogg",
-  "window": [
-   182.5,
-   203.0
-  ],
-  "seconds": 20.5,
-  "loudness_in": -32.0,
-  "peak_db": -2.6
- },
- "thunder_roll_4": {
-  "src": "omarchy-storm.ogg",
-  "window": [
-   229.5,
-   262.0
-  ],
-  "seconds": 32.5,
-  "loudness_in": -19.6,
+  "seconds": 20.6,
+  "loudness_in": -8.4,
   "peak_db": -2.1
  },
- "thunder_roll_5": {
-  "src": "omarchy-storm.ogg",
+ "thunder_near_3": {
+  "src": "fs-195259-thunder.ogg",
   "window": [
-   271.0,
-   304.0
+   96.8,
+   118.0
   ],
-  "seconds": 33.0,
-  "loudness_in": -15.8,
-  "peak_db": -4.6
- },
- "thunder_roll_6": {
-  "src": "omarchy-storm.ogg",
-  "window": [
-   317.0,
-   337.0
-  ],
-  "seconds": 20.0,
-  "loudness_in": -34.3,
-  "peak_db": -1.0
+  "seconds": 20.7,
+  "loudness_in": -11.0,
+  "peak_db": -1.4
  },
  "waves": {
   "src": "omarchy-waves.ogg",
@@ -261,6 +201,156 @@
   ],
   "seconds": 120.0,
   "loudness_in": -29.4,
+  "peak_db": -1.0
+ },
+ "thunder_near_4": {
+  "src": "fs-194364-thunder.ogg",
+  "window": [
+   13.0,
+   34.0
+  ],
+  "seconds": 21.0,
+  "loudness_in": -11.9,
+  "peak_db": -1.8
+ },
+ "thunder_near_5": {
+  "src": "fs-267551-thunder.ogg",
+  "window": [
+   0.9,
+   24.0
+  ],
+  "seconds": 23.1,
+  "loudness_in": -19.9,
+  "peak_db": -1.0
+ },
+ "thunder_near_6": {
+  "src": "fs-128307-thunder.ogg",
+  "window": [
+   0.0,
+   22.0
+  ],
+  "seconds": 22.0,
+  "loudness_in": -12.9,
+  "peak_db": -2.0
+ },
+ "thunder_near_7": {
+  "src": "fs-546677-thunder.ogg",
+  "window": [
+   4.6,
+   24.0
+  ],
+  "seconds": 19.4,
+  "loudness_in": -10.7,
+  "peak_db": -3.4
+ },
+ "thunder_mid_1": {
+  "src": "fs-446753-thunder.ogg",
+  "window": [
+   0.5,
+   40.0
+  ],
+  "seconds": 39.5,
+  "loudness_in": -17.1,
+  "peak_db": -1.0
+ },
+ "thunder_mid_2": {
+  "src": "fs-572443-thunder.ogg",
+  "window": [
+   37.5,
+   62.0
+  ],
+  "seconds": 19.9,
+  "loudness_in": -15.1,
+  "peak_db": -2.7
+ },
+ "thunder_mid_3": {
+  "src": "fs-717890-thunder.ogg",
+  "window": [
+   128.0,
+   152.0
+  ],
+  "seconds": 24.0,
+  "loudness_in": -16.9,
+  "peak_db": -1.0
+ },
+ "thunder_far_1": {
+  "src": "fs-572443-thunder.ogg",
+  "window": [
+   1.0,
+   23.0
+  ],
+  "seconds": 22.0,
+  "loudness_in": -19.9,
+  "peak_db": -1.0
+ },
+ "thunder_far_2": {
+  "src": "fs-717890-thunder.ogg",
+  "window": [
+   2.0,
+   30.0
+  ],
+  "seconds": 28.0,
+  "loudness_in": -21.7,
+  "peak_db": -1.0
+ },
+ "thunder_far_3": {
+  "src": "fs-717890-thunder.ogg",
+  "window": [
+   176.0,
+   204.0
+  ],
+  "seconds": 28.0,
+  "loudness_in": -20.8,
+  "peak_db": -1.0
+ },
+ "thunder_far_4": {
+  "src": "fs-717890-thunder.ogg",
+  "window": [
+   54.0,
+   80.0
+  ],
+  "seconds": 26.0,
+  "loudness_in": -22.6,
+  "peak_db": -1.0
+ },
+ "thunder_far_5": {
+  "src": "fs-195259-thunder.ogg",
+  "window": [
+   69.0,
+   94.0
+  ],
+  "seconds": 25.0,
+  "loudness_in": -32.3,
+  "peak_db": -1.0
+ },
+ "thunder_near_8": {
+  "src": "fs-546677-thunder.ogg",
+  "window": [
+   40.7,
+   60.0
+  ],
+  "seconds": 19.3,
+  "loudness_in": -10.7,
+  "peak_db": -3.0
+ },
+ "rain_leaves": {
+  "src": "fs-874301-rain-close-leaves.ogg",
+  "window": [
+   69.0,
+   189.0
+  ],
+  "seconds": 120.0,
+  "loudness_in": -35.4,
+  "peak_db": -1.0
+ },
+ "rain_coast": {
+  "src": "fs-571005-rain-distant-ocean.ogg",
+  "window": [
+   162.0,
+   282.0
+  ],
+  "seconds": 120.0,
+  "loudness_in": -40.3,
   "peak_db": -1.0
  }
 }

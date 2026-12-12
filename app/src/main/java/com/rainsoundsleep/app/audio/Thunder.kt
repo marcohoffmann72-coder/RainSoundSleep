@@ -1,18 +1,26 @@
 package com.rainsoundsleep.app.audio
 
-import kotlin.math.exp
 import kotlin.math.max
 import kotlin.math.pow
 
 /**
- * Thunder that never sounds the same twice.
+ * Thunder from real, full-band field recordings.
  *
- * Every event picks a recording (close strikes or rolls from a real storm) or synthesises a distant
- * rumble, then varies it: playback speed (bigger/further away when slower), distance low-pass,
- * level, stereo position and how much of it reaches the "landscape" reverb. Events come in storm
- * cells – sometimes a few strikes close together, then quiet for a while.
+ * Distance is what a real storm gives you: a close strike is a crack with a bright, ripping attack,
+ * a mid-distance strike is a heavy boom, a far one a soft roll. So every event picks a recording of
+ * the right kind – the recordings are never re-pitched and only get a gentle 12 dB/oct low-pass for
+ * the air between you and the storm (open nearby, ~4.5 kHz far away). Their own outdoor echo is kept;
+ * no artificial reverb, no synthesised rumble.
+ *
+ * Memory: only a few clips per kind are decoded at a time; after a clip has played it is swapped for
+ * another one, so over the night every recording comes round.
  */
-class ThunderEngine(private val rng: Rng, private val clipProvider: (String) -> PcmData?) {
+class ThunderEngine(
+    private val rng: Rng,
+    private val clipProvider: (String) -> PcmData?,
+    private val load: (String) -> Unit = {},
+    private val unload: (String) -> Unit = {},
+) {
     // settings (written from the UI thread)
     @Volatile var enabled = false
     @Volatile var level = 0.7f
@@ -31,40 +39,23 @@ class ThunderEngine(private val rng: Rng, private val clipProvider: (String) -> 
         var gain = 0f
         var panL = 0f
         var panR = 0f
-        var send = 0f
-        val lp1L = Biquad()
-        val lp1R = Biquad()
-        val lp2L = Biquad()
-        val lp2R = Biquad()
-        var delay = 0
-    }
-
-    private class Rumble {
-        var active = false
-        var t = 0
-        var length = 0
-        var gain = 0f
-        var pan = 0.5f
-        var send = 0.5f
-        val rolls = FloatArray(16)
-        val rollDecay = FloatArray(16)
-        val rollAttack = FloatArray(16)
-        var rollCount = 0
-        var brownL = 0f
-        var brownR = 0f
         val lpL = Biquad()
         val lpR = Biquad()
-        val midL = Biquad()
-        val midR = Biquad()
-        var env = 0f
+        var filtered = false
         var delay = 0
     }
 
+    private enum class Kind(val base: Float) { NEAR(0f), MID(-1f), FAR(-2f) }
+
+    private val pools = mapOf(
+        Kind.NEAR to SoundCatalog.thunderNear,
+        Kind.MID to SoundCatalog.thunderMid,
+        Kind.FAR to SoundCatalog.thunderFar,
+    )
+    private val resident = mutableMapOf<Kind, MutableList<String>>()
+    private var loaded = false
+
     private val voices = Array(4) { Voice() }
-    private val rumbles = Array(2) { Rumble() }
-    private val reverb = Reverb(0.9f, 0.55f)
-    private val sendL = FloatArray(4096)
-    private val sendR = FloatArray(4096)
     private var countdown = (8f * SAMPLE_RATE).toInt()
     private var cellEnergy = 0.5f
     private val cellDrift = SlowDrift(rng, 60f, 180f)
@@ -78,6 +69,25 @@ class ThunderEngine(private val rng: Rng, private val clipProvider: (String) -> 
         countdown = (rng.range(6f, 20f) * SAMPLE_RATE).toInt()
     }
 
+    /** Decodes a few clips of every kind (audio thread). */
+    fun loadClips() {
+        if (loaded) return
+        loaded = true
+        for ((k, pool) in pools) {
+            val pick = pool.shuffled(java.util.Random(rng.nextLong())).take(RESIDENT).toMutableList()
+            resident[k] = pick
+            pick.forEach(load)
+        }
+    }
+
+    /** Frees the decoded clips (audio thread); voices that still play keep their own reference. */
+    fun unloadClips() {
+        if (!loaded) return
+        loaded = false
+        resident.values.forEach { it.forEach(unload) }
+        resident.clear()
+    }
+
     private fun meanInterval(): Float {
         // 0 → every ~4 min, 1 → every ~20 s
         val f = frequency.coerceIn(0f, 1f)
@@ -88,6 +98,7 @@ class ThunderEngine(private val rng: Rng, private val clipProvider: (String) -> 
     fun render(outL: FloatArray, outR: FloatArray, n: Int) {
         if (triggerNow) {
             triggerNow = false
+            loadClips()
             spawn(forced = true)
         } else if (enabled) {
             countdown -= n
@@ -101,66 +112,84 @@ class ThunderEngine(private val rng: Rng, private val clipProvider: (String) -> 
                 countdown = (wait * SAMPLE_RATE).toInt()
             }
         }
-        java.util.Arrays.fill(sendL, 0, n, 0f)
-        java.util.Arrays.fill(sendR, 0, n, 0f)
-        var any = false
-        for (v in voices) if (v.active) {
-            renderVoice(v, outL, outR, n); any = true
-        }
-        for (r in rumbles) if (r.active) {
-            renderRumble(r, outL, outR, n); any = true
-        }
-        // reverb only while something sounds (plus its tail) – saves battery
-        if (any || tailFrames > 0) {
-            reverb.process(sendL, sendR, outL, outR, n, 2.2f)
-            tailFrames = if (any) 6 * SAMPLE_RATE else max(0, tailFrames - n)
-        }
+        for (v in voices) if (v.active) renderVoice(v, outL, outR, n)
     }
-
-    private var tailFrames = 0
 
     private fun spawn(forced: Boolean) {
         val d = (distance + rng.gauss() * 0.18f).coerceIn(0f, 1f)
-        val strength = (1f - d * 0.65f) * rng.range(0.7f, 1f)
-        val useSynth = d > 0.72f && rng.next() < 0.55f
+        val kind = chooseKind(d)
+        val pick = choose(kind, forced) ?: return
+        val (id, clip, k) = pick
         // light is faster than sound: ~3 s per kilometre. Close strikes crack almost at once.
-        val delay = ((0.15f + d * d * 4.5f + rng.next() * 0.4f) * SAMPLE_RATE).toInt()
-        val ok = if (useSynth) spawnRumble(d, delay) else spawnClip(d, forced, delay)
-        if (ok) onStrike?.invoke(strength * level, d)
-    }
-
-    private fun chooseClip(d: Float): String {
-        val pool = when {
-            d < 0.3f -> if (rng.next() < 0.75f) SoundCatalog.thunderNear else SoundCatalog.thunderRolls
-            d < 0.55f -> if (rng.next() < 0.35f) SoundCatalog.thunderNear else SoundCatalog.thunderRolls
-            else -> SoundCatalog.thunderRolls
-        }
-        val candidates = pool.filter { it !in recent }.ifEmpty { pool }
-        val c = candidates[(rng.next() * candidates.size).toInt().coerceAtMost(candidates.size - 1)]
-        recent.addLast(c)
-        while (recent.size > 3) recent.removeFirst()
-        return c
-    }
-
-    private fun spawnClip(d: Float, forced: Boolean, delay: Int): Boolean {
-        val id = chooseClip(d)
-        val clip = clipProvider(id) ?: return if (forced) spawnRumble(d, delay) else false
+        val delay = ((0.1f + d * d * 4.5f + rng.next() * 0.4f) * SAMPLE_RATE).toInt()
         val v = voices.firstOrNull { !it.active } ?: voices.minByOrNull { it.gain }!!
         v.active = true
         v.clip = clip
         v.pos = 0.0
-        v.rate = (1.0 + rng.gauss() * 0.035 - d * 0.10).coerceIn(0.82, 1.08)
-        val cutoff = 16000f * (0.045f).pow(d)            // 16 kHz close … ~720 Hz far
-        v.lp1L.reset(); v.lp1R.reset(); v.lp2L.reset(); v.lp2R.reset()
-        v.lp1L.lowpass(cutoff); v.lp1R.lowpass(cutoff); v.lp2L.lowpass(cutoff); v.lp2R.lowpass(cutoff)
-        v.gain = sliderToGain(level) * dbToGain(5f - d * 12f + rng.gauss() * 1.5f)
-        val pan = rng.range(0.2f, 0.8f)
+        // a hair of variation only: real thunder is never slowed down
+        v.rate = 1.0 + rng.gauss() * 0.008
+        // the air: open for close strikes, ~4.5 kHz far away (12 dB/oct, Butterworth)
+        val cutoff = 18000f * 0.25f.pow(d)
+        v.filtered = cutoff < 16000f
+        v.lpL.reset(); v.lpR.reset()
+        if (v.filtered) {
+            v.lpL.lowpass(cutoff); v.lpR.lowpass(cutoff)
+        }
+        v.gain = sliderToGain(level) * dbToGain(k.base - d * 3f + rng.gauss() * 1.5f)
+        val pan = rng.range(0.25f, 0.75f)
         // stereo recordings: keep their width, just lean them to one side
         v.panL = Xfade.fadeOut(pan) * 1.41f
         v.panR = Xfade.fadeIn(pan) * 1.41f
-        v.send = 0.12f + 0.5f * d
         v.delay = delay
-        return true
+        val strength = when (k) {
+            Kind.NEAR -> 1f; Kind.MID -> 0.7f; Kind.FAR -> 0.4f
+        } * rng.range(0.75f, 1f)
+        onStrike?.invoke(strength * level, d)
+        rotate(k, id)
+    }
+
+    private fun chooseKind(d: Float): Kind {
+        val r = rng.next()
+        return when {
+            d < 0.3f -> if (r < 0.7f) Kind.NEAR else Kind.MID
+            d < 0.6f -> if (r < 0.2f) Kind.NEAR else if (r < 0.7f) Kind.MID else Kind.FAR
+            else -> if (r < 0.3f) Kind.MID else Kind.FAR
+        }
+    }
+
+    /** A decoded clip of this kind (or a neighbouring one), avoiding the last few. */
+    private fun choose(kind: Kind, forced: Boolean): Triple<String, PcmData, Kind>? {
+        loadClips()
+        val order = when (kind) {
+            Kind.NEAR -> listOf(Kind.NEAR, Kind.MID, Kind.FAR)
+            Kind.MID -> listOf(Kind.MID, Kind.NEAR, Kind.FAR)
+            Kind.FAR -> listOf(Kind.FAR, Kind.MID, Kind.NEAR)
+        }
+        // without force only the wanted kind or its direct neighbour: a far roll must not turn into a crack
+        for (k in if (forced) order else order.take(2)) {
+            val ids = resident[k] ?: continue
+            val ready = ids.mapNotNull { id -> clipProvider(id)?.let { id to it } }
+            if (ready.isEmpty()) continue
+            val fresh = ready.filter { it.first !in recent }.ifEmpty { ready }
+            val (id, clip) = fresh[(rng.next() * fresh.size).toInt().coerceAtMost(fresh.size - 1)]
+            recent.addLast(id)
+            while (recent.size > 4) recent.removeFirst()
+            return Triple(id, clip, k)
+        }
+        return null
+    }
+
+    /** Swaps a played clip for another one of the same kind. */
+    private fun rotate(k: Kind, played: String) {
+        val ids = resident[k] ?: return
+        val pool = pools[k] ?: return
+        val others = pool.filter { it !in ids }
+        if (others.isEmpty()) return
+        val next = others[(rng.next() * others.size).toInt().coerceAtMost(others.size - 1)]
+        ids.remove(played)
+        unload(played)
+        ids.add(next)
+        load(next)
     }
 
     private fun renderVoice(v: Voice, outL: FloatArray, outR: FloatArray, n: Int) {
@@ -174,18 +203,17 @@ class ThunderEngine(private val rng: Rng, private val clipProvider: (String) -> 
         for (i in start until n) {
             val ip = v.pos.toInt()
             if (ip >= last) {
-                v.active = false; return
+                v.active = false; v.clip = null; return
             }
             val f = (v.pos - ip).toFloat()
-            // cubic hermite interpolation – clean when slowing down the recording
-            val l = hermite(c.left(maxOf(ip - 1, 0)), c.left(ip), c.left(ip + 1), c.left(ip + 2), f)
-            val r = hermite(c.right(maxOf(ip - 1, 0)), c.right(ip), c.right(ip + 1), c.right(ip + 2), f)
-            val fl = v.lp2L.process(v.lp1L.process(l)) * v.gain
-            val fr = v.lp2R.process(v.lp1R.process(r)) * v.gain
-            outL[i] += fl * v.panL
-            outR[i] += fr * v.panR
-            sendL[i] += fl * v.send
-            sendR[i] += fr * v.send
+            // cubic hermite interpolation
+            var l = hermite(c.left(maxOf(ip - 1, 0)), c.left(ip), c.left(ip + 1), c.left(ip + 2), f)
+            var r = hermite(c.right(maxOf(ip - 1, 0)), c.right(ip), c.right(ip + 1), c.right(ip + 2), f)
+            if (v.filtered) {
+                l = v.lpL.process(l); r = v.lpR.process(r)
+            }
+            outL[i] += l * v.gain * v.panL
+            outR[i] += r * v.gain * v.panR
             v.pos += v.rate
         }
     }
@@ -198,73 +226,8 @@ class ThunderEngine(private val rng: Rng, private val clipProvider: (String) -> 
         return ((c3 * t + c2) * t + c1) * t + c0
     }
 
-    /** Synthesised distant thunder: brown noise shaped by a series of overlapping "rolls". */
-    private fun spawnRumble(d: Float, delay: Int): Boolean {
-        val r = rumbles.firstOrNull { !it.active } ?: return false
-        r.active = true
-        r.delay = delay
-        r.t = 0
-        r.length = (rng.range(7f, 14f) * SAMPLE_RATE).toInt()
-        r.gain = sliderToGain(level) * dbToGain(-17f - d * 5f) * rng.range(0.7f, 1f)
-        r.pan = rng.range(0.15f, 0.85f)
-        r.send = 0.45f + 0.4f * d
-        r.rollCount = 3 + (rng.next() * 7).toInt()
-        var start = 0f
-        for (k in 0 until r.rollCount) {
-            r.rolls[k] = start
-            r.rollAttack[k] = rng.range(0.15f, 0.7f)
-            r.rollDecay[k] = rng.range(0.8f, 2.8f)
-            start += rng.exponential(0.9f) + 0.15f
-        }
-        val cutoff = 120f + (1f - d) * 260f
-        r.lpL.reset(); r.lpR.reset(); r.midL.reset(); r.midR.reset()
-        r.lpL.lowpass(cutoff, 0.6f); r.lpR.lowpass(cutoff, 0.6f)
-        r.midL.bandpass(380f + (1f - d) * 300f, 0.8f); r.midR.bandpass(380f + (1f - d) * 300f, 0.8f)
-        r.brownL = 0f; r.brownR = 0f
-        r.env = 0f
-        return true
-    }
-
-    private fun renderRumble(r: Rumble, outL: FloatArray, outR: FloatArray, n: Int) {
-        val pl = Xfade.fadeOut(r.pan)
-        val pr = Xfade.fadeIn(r.pan)
-        // envelope evaluated per 32-frame chunk (cheap) and interpolated
-        var i = 0
-        if (r.delay > 0) {
-            i = minOf(n, r.delay); r.delay -= i
-            if (i == n) return
-        }
-        while (i < n) {
-            val chunk = minOf(32, n - i)
-            val ts = (r.t + chunk / 2).toFloat() / SAMPLE_RATE
-            var e = 0f
-            for (k in 0 until r.rollCount) {
-                val dt = ts - r.rolls[k]
-                if (dt < 0) continue
-                val a = if (dt < r.rollAttack[k]) dt / r.rollAttack[k] else exp(-(dt - r.rollAttack[k]) / r.rollDecay[k])
-                e += a * (0.6f + 0.4f * (k % 3) / 2f)
-            }
-            val fadeTail = ((r.length - r.t).toFloat() / SAMPLE_RATE).coerceIn(0f, 1f)
-            e = (e * fadeTail).coerceAtMost(1.6f)
-            for (j in 0 until chunk) {
-                val idx = i + j
-                r.env += (e - r.env) * 0.002f
-                r.brownL = (r.brownL + rng.bipolar() * 0.05f) * 0.997f
-                r.brownR = (r.brownR + rng.bipolar() * 0.05f) * 0.997f
-                val low = r.lpL.process(r.brownL) * 2.2f
-                val lowR = r.lpR.process(r.brownR) * 2.2f
-                val mid = r.midL.process(rng.bipolar()) * 0.06f * r.env
-                val midR = r.midR.process(rng.bipolar()) * 0.06f * r.env
-                val l = (low + mid) * r.env * r.gain
-                val rr = (lowR + midR) * r.env * r.gain
-                outL[idx] += l * pl
-                outR[idx] += rr * pr
-                sendL[idx] += l * r.send
-                sendR[idx] += rr * r.send
-            }
-            r.t += chunk
-            i += chunk
-        }
-        if (r.t >= r.length) r.active = false
+    companion object {
+        /** Decoded clips per kind (~25 s each ≈ 4.8 MB). */
+        private const val RESIDENT = 2
     }
 }

@@ -3,12 +3,14 @@
 Alle Aufnahmen werden mit `tools/build_sounds.py` aus den Originalen erzeugt: 48 kHz Stereo,
 20-Hz-Hochpass, ruhigster Ausschnitt (ohne Klopfer/Knackser), Lautheit nach EBU R128 angeglichen,
 True-Peak ≤ −1 dBFS, Ogg Vorbis q7.
+Donner: einzelne Einschläge/Grollen ungefiltert und ohne Tonhöhenänderung geschnitten,
+jeweils an den lautesten 4 Sekunden angeglichen.
 
 | Datei | Original | Urheber | Lizenz |
 |---|---|---|---|
 | rain_roof | [Soft rain on a tile roof](https://freesound.org/s/466241/) | richwise | CC0 |
 | rain_window | [Rain from Half Open Window 2](https://freesound.org/s/158689/) | RutgerMuller | CC0 |
-| rain_storm, thunder_roll_1–6 | [Rain and Thunder Ambience Tübingen](https://freesound.org/s/369547/) | Sheyvan | CC0 |
+| rain_storm | [Rain and Thunder Ambience Tübingen](https://freesound.org/s/369547/) | Sheyvan | CC0 |
 | rain_rooftop | [Freesound 394600](https://freesound.org/s/394600/) | Simon Spiers | CC0 |
 | rain_garden | [Rain](https://freesound.org/s/524605/) | alex36917 | CC BY |
 | wind | [Wind on bushes …](https://freesound.org/s/711106/) | felix.blume | CC0 |
@@ -23,9 +25,20 @@ True-Peak ≤ −1 dBFS, Ogg Vorbis q7.
 | rain_umbrella | [Rain Under Umbrella - Gutter Close](https://freesound.org/s/672721/) | DaniloSFX | CC0 |
 | rain_skylight | [Rain on the House Roof Window #001](https://freesound.org/s/833924/) | bassimat | CC0 |
 | fireplace | [(binaural) fire crackling](https://freesound.org/s/734248/) | yfjesse | CC0 |
-| rain_soft, thunder_near_1–3 | Klangsammlung von [Moodist](https://github.com/remvze/moodist) | Pixabay / Freesound | Pixabay-Lizenz bzw. CC0 |
+| rain_leaves | [Rain close up on leaves](https://freesound.org/s/874301/) (Mono; rechter Kanal 41 s versetzt) | gyzhor | CC0 |
+| rain_coast | [Outdoor Rain with Distant Ocean](https://freesound.org/s/571005/) | el_boss | CC0 |
+| rain_soft | Klangsammlung von [Moodist](https://github.com/remvze/moodist) | Pixabay / Freesound | Pixabay-Lizenz bzw. CC0 |
+| thunder_near_1 | [Close lightning strike 2018 07 07](https://freesound.org/s/434359/) | csengeri | CC0 |
+| thunder_near_2–3, thunder_far_5 | [Thunder](https://freesound.org/s/195259/) | Aidref | CC0 |
+| thunder_near_4 | [Thunder Clap](https://freesound.org/s/194364/) | Dave Welsh | CC0 |
+| thunder_near_5 | [Thunder2](https://freesound.org/s/267551/) | Yoyodaman234 | CC0 |
+| thunder_near_6 | [Thunder](https://freesound.org/s/128307/) | DiArchangeli | CC0 |
+| thunder_near_7–8 | [Thunder](https://freesound.org/s/546677/) | trezz77 | CC0 |
+| thunder_mid_1 | [Heavy Thunder Strike - no Rain](https://freesound.org/s/446753/) | BlueDelta | CC0 |
+| thunder_mid_2, thunder_far_1 | [Thunder, distant rolling boomy](https://freesound.org/s/572443/) | TRP | CC0 |
+| thunder_mid_3, thunder_far_2–4 | [Thunder, dry distant rolling](https://freesound.org/s/717890/) | TRP | CC0 |
 
 Bezogen über die Open-Source-Projekte omarchy-ambient (CC0-Schnitte), still-sounds, Blanket und Moodist.
-Synthetische Klänge (Endlos-Regen, Regenrinne, tiefes und rosa Rauschen, ferne Donner) erzeugt die App in Echtzeit.
+Synthetische Klänge (Endlos-Regen, Regenrinne, tiefes und rosa Rauschen) erzeugt die App in Echtzeit.
 
 Die Szenenbilder sind generativ gemalt (`tools/art/render.html`, mit Chromium gerendert) und gehören zur App.

@@ -35,6 +35,8 @@ object SoundCatalog {
         LayerDef("rain_umbrella", "Unterm Regenschirm", "Tippeln auf dem Schirm, nahe Tropfen von der Regenrinne.", LayerCategory.RAIN, calibrationDb = 1.6f),
         LayerDef("rain_forest", "Regen auf großen Blättern", "Feiner Regen auf Bananenblättern – weit, ruhig, sehr räumlich.", LayerCategory.RAIN, calibrationDb = 3.5f),
         LayerDef("rain_woods", "Regen im Wald", "Regen im Laubwald, Tropfen fallen von den Bäumen.", LayerCategory.RAIN, calibrationDb = 8.0f),
+        LayerDef("rain_leaves", "Blätterregen", "Ganz nah aufgenommen: hell, klar und fein – Regen auf Laub direkt vor dir.", LayerCategory.RAIN, calibrationDb = 8.0f),
+        LayerDef("rain_coast", "Regen an der Küste", "Landregen im Freien, in der Ferne rauscht das Meer.", LayerCategory.RAIN, calibrationDb = 2.0f),
         LayerDef("rain_skylight", "Regen aufs Dachfenster", "Regen auf Dach und Dachfenster, gehört von drinnen.", LayerCategory.RAIN, calibrationDb = 1.0f),
 
         LayerDef("wind", "Wind", "Wind in Büschen und Zweigen.", LayerCategory.AMBIENCE, calibrationDb = 0f),
@@ -53,9 +55,10 @@ object SoundCatalog {
 
     val byId = layers.associateBy { it.id }
 
-    /** Thunder one-shots: near strikes (clean recordings) and rolls (from a real storm). */
-    val thunderNear = listOf("thunder_near_1", "thunder_near_2", "thunder_near_3")
-    val thunderRolls = listOf("thunder_roll_1", "thunder_roll_2", "thunder_roll_3", "thunder_roll_4", "thunder_roll_5", "thunder_roll_6")
+    /** Thunder one-shots, full-band field recordings: close cracks, mid-distance strikes, far rolls. */
+    val thunderNear = (1..8).map { "thunder_near_$it" }
+    val thunderMid = (1..3).map { "thunder_mid_$it" }
+    val thunderFar = (1..5).map { "thunder_far_$it" }
 
-    val allAssets: List<String> = layers.filter { it.kind == LayerKind.RECORDING }.map { it.id } + thunderNear + thunderRolls
+    val allAssets: List<String> = layers.filter { it.kind == LayerKind.RECORDING }.map { it.id } + thunderNear + thunderMid + thunderFar
 }
