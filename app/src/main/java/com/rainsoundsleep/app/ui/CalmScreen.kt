@@ -767,34 +767,36 @@ fun BreathingScreen(player: PlayerState, haptics: Boolean, vm: MainViewModel) {
                 )
                 drawCircle(Color.White.copy(alpha = alpha), ps, pos, blendMode = BlendMode.Plus)
             }
-            // the blossom: eight petals of light that open with the in-breath
-            val petals = 8
-            val pr = r * (0.30f + 0.42f * open)
-            val prad = r * (0.55f + 0.18f * open)
-            rotate(a.spin, c) {
-                for (k in 0 until petals) {
-                    val th = (k * 2.0 * PI / petals).toFloat()
-                    val pc = Offset(c.x + cos(th) * pr, c.y + kotlin.math.sin(th) * pr)
-                    val hue = if (k % 2 == 0) tint else Color(
-                        (a.col[0] * 0.8f + 0.2f).coerceAtMost(1f), a.col[1] * 0.85f, a.col[2],
-                    )
-                    drawCircle(
-                        Brush.radialGradient(listOf(hue.copy(alpha = 0.30f), hue.copy(alpha = 0.10f), Color.Transparent), pc, prad),
-                        prad, pc, blendMode = BlendMode.Plus,
-                    )
-                }
-            }
-            // the orb, with a softly living outline
+            // halo of the orb
             drawCircle(
                 Brush.radialGradient(listOf(tint.copy(alpha = 0.50f), tint.copy(alpha = 0.15f), Color.Transparent), c, r * 1.6f),
                 r * 1.6f, c,
             )
+            // the blossom: eight petals of light that open with the in-breath
+            val petals = 8
+            val pDist = r * (0.32f + 0.40f * open)
+            val pRad = r * (0.55f + 0.14f * open)
+            rotate(a.spin, c) {
+                for (k in 0 until petals) {
+                    val th = (k * 2.0 * PI / petals).toFloat()
+                    val pc = Offset(c.x + cos(th) * pDist, c.y + kotlin.math.sin(th) * pDist)
+                    val hue = if (k % 2 == 0) tint else Color(
+                        (a.col[0] * 0.75f + 0.25f).coerceAtMost(1f), a.col[1] * 0.8f, a.col[2],
+                    )
+                    drawCircle(
+                        Brush.radialGradient(listOf(hue.copy(alpha = 0.10f), hue.copy(alpha = 0.26f), hue.copy(alpha = 0.04f)), pc, pRad),
+                        pRad, pc, blendMode = BlendMode.Plus,
+                    )
+                    drawCircle(hue.copy(alpha = 0.22f + 0.18f * open), pRad, pc, style = Stroke(width = 1.dp.toPx()), blendMode = BlendMode.Plus)
+                }
+            }
+            // the orb, with a softly living outline
             blob.reset()
             val pts = 72
             for (k in 0..pts) {
                 val th = (k * 2.0 * PI / pts).toFloat()
-                val wob = 1f + 0.014f * kotlin.math.sin(3f * th + a.time * 0.8f) +
-                    0.009f * kotlin.math.sin(5f * th - a.time * 1.15f) + 0.006f * kotlin.math.sin(7f * th + a.time * 0.5f)
+                val wob = 1f + 0.007f * kotlin.math.sin(2f * th + a.time * 0.6f) +
+                    0.005f * kotlin.math.sin(3f * th - a.time * 0.9f) + 0.003f * kotlin.math.sin(5f * th + a.time * 0.45f)
                 val x = c.x + cos(th) * r * wob
                 val y = c.y + kotlin.math.sin(th) * r * wob
                 if (k == 0) blob.moveTo(x, y) else blob.lineTo(x, y)
@@ -825,7 +827,7 @@ fun BreathingScreen(player: PlayerState, haptics: Boolean, vm: MainViewModel) {
             drawPath(blob, Color.White.copy(alpha = 0.4f), style = Stroke(width = 1.2.dp.toPx()))
 
             // one breath = one turn: each phase is an arc in its colour, a light travels along
-            val ringR = maxR * 1.22f
+            val ringR = maxR * 1.48f
             val sw = 3.dp.toPx()
             val tot = a.total()
             var start = -90f
