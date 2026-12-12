@@ -45,3 +45,13 @@ jobs:
             --target "${{ github.sha }}" \
             --title "RainSoundSleep – Build ${{ github.run_number }}" \
             --notes "APK für Android 8.0+. Auf dem Handy herunterladen, öffnen und installieren (ggf. 'Installation aus unbekannten Quellen' erlauben). Updates lassen sich direkt über die alte Version installieren."
+
+      # pictures of the screens (Robolectric), attached to the release – no build artifacts (storage quota)
+      - name: Screenshots
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ./gradlew --no-daemon testDebugUnitTest --tests '*ScreenshotTest*' 2>&1 | tail -40 || true
+          cd app/build && ls shots && zip -qr ../../screens.zip shots && cd ../.. && \
+            gh release upload "build-${{ github.run_number }}" screens.zip --clobber
