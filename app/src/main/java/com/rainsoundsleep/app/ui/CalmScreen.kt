@@ -626,7 +626,7 @@ private class BreathAnim {
     val reed = androidx.compose.ui.graphics.Path()
     val pads = 5
     val px = floatArrayOf(0.10f, 0.25f, 0.80f, 0.91f, 0.67f)
-    val pd = floatArrayOf(0.55f, 0.76f, 0.68f, 0.40f, 0.84f)
+    val pd = floatArrayOf(0.30f, 0.46f, 0.40f, 0.16f, 0.52f)
     val psz = floatArrayOf(0.85f, 1.1f, 1.0f, 0.7f, 1.2f)
     // the moon's path: every dash has its own length, offset and shimmer
     val mj = FloatArray(40) { Random.nextFloat() }
@@ -960,7 +960,7 @@ fun BreathingScreen(player: PlayerState, haptics: Boolean, vm: MainViewModel) {
                     a.pn[i] + 18f, 324f, true, topLeft = tl, size = sz, alpha = 0.92f,
                 )
                 drawArc(Color(0xFF6FD3B8).copy(alpha = 0.16f), a.pn[i] + 18f, 324f, true, topLeft = tl, size = sz, style = Stroke(width = 0.8.dp.toPx()))
-                if (i == 1) {
+                if (i == 2) {
                     val lc = Offset(a.px[i] * w + pw * 0.15f, y - pw * 0.12f)
                     val lr = pw * 0.30f
                     drawCircle(

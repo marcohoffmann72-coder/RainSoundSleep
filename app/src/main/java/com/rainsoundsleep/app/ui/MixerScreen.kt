@@ -107,6 +107,7 @@ fun MixerScreen(player: PlayerState, masterVolume: Float, vm: MainViewModel) {
                             Text("Donner", style = MaterialTheme.typography.titleMedium)
                             Text("16 echte Aufnahmen – vom nahen Krachen bis zum fernen Grollen", style = MaterialTheme.typography.bodyMedium, color = Rain.TextDim)
                         }
+                        Spacer(Modifier.width(8.dp))
                         Switch(checked = mix.thunderOn, onCheckedChange = { on -> edit { it.copy(thunderOn = on) } })
                     }
                     if (mix.thunderOn) {
