@@ -135,7 +135,7 @@ private fun FavoriteRow(
                 Modifier.size(64.dp).clip(RoundedCornerShape(16.dp)),
                 contentAlignment = Alignment.Center,
             ) {
-                SceneArt(artKeyFor(mix), Modifier.matchParentSize(), fadeBottom = false, dim = if (playing) 0.2f else 0.45f)
+                SceneArt(artKeyFor(mix), Modifier.matchParentSize(), fadeBottom = false, dim = if (playing) 0.2f else 0.45f, small = true)
                 Icon(
                     if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, null,
                     tint = if (playing) Color(0xFF04122B) else Rain.DropSoft

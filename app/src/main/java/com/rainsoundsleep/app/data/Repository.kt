@@ -9,6 +9,7 @@ import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.flowOn
 
 private val Context.store: DataStore<Preferences> by preferencesDataStore(name = "rainsoundsleep")
 
@@ -32,6 +33,7 @@ class Repository(private val context: Context) {
      */
     private fun <T> key(k: Preferences.Key<String>, parse: (String?) -> T): Flow<T> =
         context.store.data.map { it[k] }.distinctUntilChanged().map { parse(it) }
+            .flowOn(kotlinx.coroutines.Dispatchers.Default) // JSON parsing never on the UI thread
 
     val diary: Flow<List<DiaryEntry>> = key(K.diary) { DiaryEntry.listFromJson(it) }
 

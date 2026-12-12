@@ -545,7 +545,7 @@ private fun AlarmEditor(initial: Alarm, isNew: Boolean, vm: MainViewModel, onDon
                     modifier = Modifier.width(124.dp).height(92.dp), color = Rain.Card,
                 ) {
                     Box {
-                        SceneArt(s.art, Modifier.matchParentSize(), fadeBottom = false, dim = if (sel) 0.2f else 0.5f)
+                        SceneArt(s.art, Modifier.matchParentSize(), fadeBottom = false, dim = if (sel) 0.2f else 0.5f, small = true)
                         Text(
                             s.name, color = Color.White, style = MaterialTheme.typography.labelLarge, maxLines = 2,
                             modifier = Modifier.align(Alignment.BottomStart).padding(10.dp),

@@ -1,6 +1,8 @@
 package com.rainsoundsleep.app.ui
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -291,3 +293,36 @@ fun chipColors() = FilterChipDefaults.filterChipColors(
     selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
     selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
 )
+
+/** Cards give way a little under the finger – a small, physical touch. */
+@Composable
+fun Modifier.pressScale(source: androidx.compose.foundation.interaction.InteractionSource, pressed: Float = 0.965f): Modifier {
+    val isPressed by source.collectIsPressedAsState()
+    val s by androidx.compose.animation.core.animateFloatAsState(
+        if (isPressed) pressed else 1f,
+        androidx.compose.animation.core.spring(dampingRatio = 0.6f, stiffness = 600f),
+        label = "press",
+    )
+    return this.then(Modifier.graphicsLayer { scaleX = s; scaleY = s })
+}
+
+/** Three softly moving bars: this sound is playing right now. */
+@Composable
+fun PlayingBars(color: Color, modifier: Modifier = Modifier) {
+    val t = androidx.compose.animation.core.rememberInfiniteTransition(label = "bars")
+    val phase by t.animateFloat(
+        0f, (2 * Math.PI).toFloat(),
+        androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(1600, easing = androidx.compose.animation.core.LinearEasing)),
+        label = "phase",
+    )
+    Canvas(modifier) {
+        val w = size.width / 5f
+        for (i in 0..2) {
+            val h = size.height * (0.35f + 0.65f * (0.5f + 0.5f * kotlin.math.sin(phase * (1f + i * 0.37f) + i * 1.9f)))
+            drawRoundRect(
+                color, topLeft = Offset(w * (i * 2), size.height - h), size = androidx.compose.ui.geometry.Size(w, h),
+                cornerRadius = androidx.compose.ui.geometry.CornerRadius(w / 2, w / 2),
+            )
+        }
+    }
+}

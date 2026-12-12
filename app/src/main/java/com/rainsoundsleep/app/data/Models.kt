@@ -99,6 +99,13 @@ data class Settings(
     /** Reminder in the evening, based on the next alarm and the sleep goal. */
     val bedtimeReminder: Boolean = false,
     val sleepGoalMin: Int = 480,
+    // ---- sound (the listener's own tone, after the scene's) ----
+    val soundBass: Float = 0f,
+    val soundTreble: Float = 0f,
+    val soundWidth: Float = 1f,
+    val crossfeed: Boolean = false,
+    val speakerMode: Boolean = false,
+    val nightComp: Boolean = false,
 ) {
     fun toJson(): String = JSONObject().apply {
         put("fadeInSec", fadeInSec); put("fadeOutSec", fadeOutSec); put("defaultTimerMin", defaultTimerMin)
@@ -106,6 +113,8 @@ data class Settings(
         put("mixWithOthers", mixWithOthers); put("sleepClock", sleepClock); put("sleepDim", sleepDim)
         put("masterVolume", masterVolume.toDouble()); put("showLightning", showLightning); put("breathHaptics", breathHaptics)
         put("bedtimeReminder", bedtimeReminder); put("sleepGoalMin", sleepGoalMin)
+        put("soundBass", soundBass.toDouble()); put("soundTreble", soundTreble.toDouble()); put("soundWidth", soundWidth.toDouble())
+        put("crossfeed", crossfeed); put("speakerMode", speakerMode); put("nightComp", nightComp)
     }.toString()
 
     companion object {
@@ -128,12 +137,33 @@ data class Settings(
                     breathHaptics = o.optBoolean("breathHaptics", true),
                     bedtimeReminder = o.optBoolean("bedtimeReminder", false),
                     sleepGoalMin = o.optInt("sleepGoalMin", 480),
+                    soundBass = o.optDouble("soundBass", 0.0).toFloat().coerceIn(-6f, 6f),
+                    soundTreble = o.optDouble("soundTreble", 0.0).toFloat().coerceIn(-6f, 6f),
+                    soundWidth = o.optDouble("soundWidth", 1.0).toFloat().coerceIn(0.4f, 1.6f),
+                    crossfeed = o.optBoolean("crossfeed", false),
+                    speakerMode = o.optBoolean("speakerMode", false),
+                    nightComp = o.optBoolean("nightComp", false),
                 )
             } catch (_: Exception) {
                 Settings()
             }
         }
     }
+}
+
+/** Ready-made sound settings; "Eigene" is shown when the sliders match none of them. */
+enum class SoundPreset(val label: String, val hint: String, val bass: Float, val treble: Float, val width: Float, val crossfeed: Boolean, val speaker: Boolean) {
+    NEUTRAL("Neutral", "So, wie die Aufnahmen klingen.", 0f, 0f, 1f, false, false),
+    WARM("Warm & weich", "Mehr Tiefe, sanfte Höhen – entspannt beim Einschlafen.", 3f, -3.5f, 1f, false, false),
+    CLEAR("Klar", "Feine Tropfen stärker im Vordergrund.", -1f, 3f, 1.1f, false, false),
+    HEADPHONES("Kopfhörer", "Natürlicher Raum statt Klang im Kopf, weniger ermüdend.", 1f, -1.5f, 0.9f, true, false),
+    SPEAKER("Handy-Lautsprecher", "Ohne Bass, den der kleine Lautsprecher nur verzerren würde.", 0f, -1f, 1f, false, true);
+
+    fun matches(s: Settings) = kotlin.math.abs(s.soundBass - bass) < 0.01f && kotlin.math.abs(s.soundTreble - treble) < 0.01f &&
+        kotlin.math.abs(s.soundWidth - width) < 0.01f &&
+        s.crossfeed == crossfeed && s.speakerMode == speaker
+
+    fun applyTo(s: Settings) = s.copy(soundBass = bass, soundTreble = treble, soundWidth = width, crossfeed = crossfeed, speakerMode = speaker)
 }
 
 data class Session(val start: Long, val minutes: Float, val mixName: String) {

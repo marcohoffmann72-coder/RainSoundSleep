@@ -34,6 +34,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.rainsoundsleep.app.data.Settings
+import com.rainsoundsleep.app.data.SoundPreset
 import kotlin.math.roundToInt
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -82,6 +83,10 @@ fun SettingsScreen(settings: Settings, vm: MainViewModel, onCredits: () -> Unit,
                     vm.updateSettings { it.copy(mixWithOthers = v) }
                 }
             }
+        }
+        item {
+            SectionTitle("Klang")
+            Card { SoundCard(settings, vm) }
         }
         item {
             SectionTitle("Schlafmodus")
@@ -160,6 +165,87 @@ fun SettingsScreen(settings: Settings, vm: MainViewModel, onCredits: () -> Unit,
             text = { Text("Alle gespeicherten Hörzeiten werden gelöscht.") },
             confirmButton = { TextButton(onClick = { vm.clearStats(); confirmReset = false }) { Text("Zurücksetzen") } },
             dismissButton = { TextButton(onClick = { confirmReset = false }) { Text("Abbrechen") } },
+        )
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun SoundCard(settings: Settings, vm: MainViewModel) {
+    val preset = SoundPreset.entries.firstOrNull { it.matches(settings) }
+    Text("Klangprofil", style = MaterialTheme.typography.bodyLarge)
+    Text(
+        preset?.hint ?: "Eigene Einstellung – mit den Reglern unten angepasst.",
+        style = MaterialTheme.typography.bodyMedium, color = Rain.TextDim,
+    )
+    Spacer(Modifier.height(8.dp))
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        SoundPreset.entries.forEach { p ->
+            FilterChip(
+                selected = preset == p, colors = chipColors(),
+                onClick = { vm.previewSound { p.applyTo(it) }; vm.updateSettings { p.applyTo(it) } },
+                label = { Text(p.label) },
+            )
+        }
+    }
+    Spacer(Modifier.height(12.dp))
+    SoundSlider("Tiefen", settings.soundBass, -6f..6f, { dbText(it) },
+        preview = { v -> vm.previewSound { it.copy(soundBass = v) } },
+        save = { v -> vm.updateSettings { it.copy(soundBass = v) } })
+    SoundSlider("Höhen", settings.soundTreble, -6f..6f, { dbText(it) },
+        preview = { v -> vm.previewSound { it.copy(soundTreble = v) } },
+        save = { v -> vm.updateSettings { it.copy(soundTreble = v) } })
+    SoundSlider("Raumbreite", settings.soundWidth, 0.4f..1.6f,
+        { w -> when { w < 0.75f -> "eng"; w < 0.95f -> "etwas enger"; w <= 1.05f -> "original"; w < 1.3f -> "weiter"; else -> "sehr weit" } },
+        step = 0.05f,
+        preview = { v -> vm.previewSound { it.copy(soundWidth = v) } },
+        save = { v -> vm.updateSettings { it.copy(soundWidth = v) } })
+    SwitchRow("Kopfhörer-Raumklang", "Ein wenig von jeder Seite erreicht leise das andere Ohr – wie bei Lautsprechern im Zimmer. Der Regen klingt natürlicher und nicht mehr „im Kopf“.", settings.crossfeed) { v ->
+        vm.previewSound { it.copy(crossfeed = v) }; vm.updateSettings { it.copy(crossfeed = v) }
+    }
+    SwitchRow("Handy-Lautsprecher", "Schneidet den Tiefbass ab, den kleine Lautsprecher nur als Brummen oder Scheppern wiedergeben.", settings.speakerMode) { v ->
+        vm.previewSound { it.copy(speakerMode = v) }; vm.updateSettings { it.copy(speakerMode = v) }
+    }
+    SwitchRow("Nachtmodus (Dynamik)", "Rundet laute Tropfen, Knistern und Donner sanft ab – nichts reißt aus dem Schlaf, leise Details bleiben hörbar.", settings.nightComp) { v ->
+        vm.previewSound { it.copy(nightComp = v) }; vm.updateSettings { it.copy(nightComp = v) }
+    }
+}
+
+private fun dbText(v: Float): String {
+    val r = (v * 2f).roundToInt() / 2f
+    return when {
+        r == 0f -> "0 dB"
+        r > 0f -> "+${if (r % 1f == 0f) r.toInt().toString() else r.toString()} dB"
+        else -> "${if (r % 1f == 0f) r.toInt().toString() else r.toString()} dB".replace('-', '−')
+    }
+}
+
+@Composable
+private fun SoundSlider(
+    title: String,
+    value: Float,
+    range: ClosedFloatingPointRange<Float>,
+    format: (Float) -> String,
+    step: Float = 0.5f,
+    preview: (Float) -> Unit,
+    save: (Float) -> Unit,
+) {
+    var local by remember(value) { mutableFloatStateOf(value) }
+    Column {
+        Row {
+            Text(title, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+            Text(format(local), style = MaterialTheme.typography.bodyMedium, color = Rain.TextDim)
+        }
+        Slider(
+            value = local,
+            onValueChange = {
+                // snap, so the presets can be matched exactly again
+                local = (it / step).roundToInt() * step
+                preview(local)
+            },
+            valueRange = range,
+            onValueChangeFinished = { save(local) },
+            colors = SliderDefaults.colors(inactiveTrackColor = Rain.Line),
         )
     }
 }

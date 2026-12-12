@@ -144,6 +144,7 @@ class PlaybackController(
             repo.settings.collect { s ->
                 settings = s
                 engine.mixer.master = s.masterVolume
+                applySound(s)
             }
         }
         scope.launch {
@@ -309,9 +310,28 @@ class PlaybackController(
         engine.mixer.thunder.strikeNow()
     }
 
+    /** Hands the listener's sound settings to the engine (also used live while a slider moves). */
+    fun applySound(s: Settings) {
+        val u = engine.mixer.userSound
+        u.bassDb = s.soundBass
+        u.trebleDb = s.soundTreble
+        u.width = s.soundWidth
+        u.crossfeed = s.crossfeed
+        u.speaker = s.speakerMode
+        engine.mixer.nightComp = s.nightComp
+    }
+
+    private var volumeJob: Job? = null
+
+    /** Applied at once; saved only when the slider rests (every save rewrites the whole data file). */
     fun setMasterVolume(v: Float) {
         engine.mixer.master = v
-        scope.launch { repo.updateSettings { it.copy(masterVolume = v) } }
+        settings = settings.copy(masterVolume = v)
+        volumeJob?.cancel()
+        volumeJob = scope.launch {
+            delay(600)
+            repo.updateSettings { it.copy(masterVolume = v) }
+        }
     }
 
     // ------------------------------------------------------------------ sleep timer

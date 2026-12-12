@@ -19,6 +19,7 @@ import com.rainsoundsleep.app.data.Stats
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.util.UUID
@@ -31,12 +32,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val player = controller.state
     val favorites: StateFlow<List<Mix>> = repo.favorites.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     val settings: StateFlow<Settings> = repo.settings.stateIn(viewModelScope, SharingStarted.Eagerly, Settings())
-    val stats: StateFlow<Stats> = repo.sessions.map { Stats.from(it) }
+    val stats: StateFlow<Stats> = repo.sessions.map { Stats.from(it) }.flowOn(kotlinx.coroutines.Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.Eagerly, Stats.from(emptyList()))
 
     val ratings: StateFlow<List<SleepRating>> = repo.ratings.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     val worries: StateFlow<List<Worry>> = repo.worries.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     val pendingRating: StateFlow<String?> = combine(repo.sessions, repo.ratings) { s, r -> SleepJournal.pendingRating(s, r) }
+        .flowOn(kotlinx.coroutines.Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
     val lightning = controller.lightning
 
@@ -228,6 +230,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun updateSettings(transform: (Settings) -> Settings) = viewModelScope.launch { repo.updateSettings(transform) }
+
+    /** Live preview of a sound setting while a slider is dragged; saved with [updateSettings] on release. */
+    fun previewSound(transform: (Settings) -> Settings) = controller.applySound(transform(settings.value))
 
     fun clearStats() = viewModelScope.launch { repo.clearSessions() }
 }

@@ -10,6 +10,10 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -192,7 +196,16 @@ fun MainScreen(vm: MainViewModel) {
         bottomBar = { GlassBar(tab, onSelect = { tab = it }, alarmBadge = alarms.any { it.enabled }) },
     ) { padding ->
         Box(Modifier.padding(padding).fillMaxSize()) {
-            AnimatedContent(tab, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "tab") { t ->
+            AnimatedContent(
+                tab,
+                transitionSpec = {
+                    // a short glide in the direction of the tab, the old page fades quickly
+                    val dir = if (targetState.ordinal > initialState.ordinal) 1 else -1
+                    (fadeIn(tween(260, delayMillis = 60)) + slideInHorizontally(tween(320, easing = FastOutSlowInEasing)) { dir * it / 14 }) togetherWith
+                        (fadeOut(tween(160)) + slideOutHorizontally(tween(220)) { -dir * it / 24 })
+                },
+                label = "tab",
+            ) { t ->
                 val inset = if (t == Tab.HOME || t == Tab.CALM || t == Tab.ALARM) Modifier else Modifier.statusBarsPadding()
                 Box(inset.fillMaxSize()) {
                 when (t) {

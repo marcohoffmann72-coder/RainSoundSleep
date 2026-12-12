@@ -1,6 +1,21 @@
 package com.rainsoundsleep.app.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.drawscope.rotate
+import kotlin.math.roundToInt
+import kotlin.random.Random
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.BorderStroke
@@ -515,18 +530,94 @@ private fun vibratorOf(context: Context): Vibrator? = try {
     null
 }
 
+/** Colours of the four phases: in (fresh teal), hold (soft violet), out (calm blue), rest (deep indigo). */
+private val phaseColors = arrayOf(
+    floatArrayOf(0.50f, 0.88f, 0.80f),
+    floatArrayOf(0.72f, 0.66f, 0.95f),
+    floatArrayOf(0.48f, 0.70f, 0.96f),
+    floatArrayOf(0.36f, 0.44f, 0.80f),
+)
+
+/**
+ * Everything that changes every frame lives here, outside of Compose state: the canvas reads one
+ * frame counter in its draw phase, so the screen is only redrawn – never recomposed – per frame.
+ */
+private class BreathAnim {
+    var stage = 0
+    var progress = 0f
+    var time = 0f
+    var radius = 0.42f       // orb radius relative to its maximum, eased
+    val col = floatArrayOf(0.5f, 0.88f, 0.8f)
+    // particles: angle, distance (0 = at the orb, 1 = far out), size and twinkle phase
+    val n = 56
+    val ang = FloatArray(n) { (it * 2.39996f) % (2f * PI.toFloat()) }
+    val dist = FloatArray(n) { Random.nextFloat() }
+    val sz = FloatArray(n) { 0.6f + Random.nextFloat() * 1.4f }
+    val tw = FloatArray(n) { Random.nextFloat() * 6.28f }
+    val spd = FloatArray(n) { 0.7f + Random.nextFloat() * 0.6f }
+    // ripples on the "pond": start time, or negative when unused
+    val ripple = FloatArray(7) { -100f }
+    var rippleIdx = 0
+    var nextRipple = 0f
+
+    fun addRipple() {
+        ripple[rippleIdx] = time
+        rippleIdx = (rippleIdx + 1) % ripple.size
+    }
+
+    fun step(dt: Float, s: Int, p: Float) {
+        if (s != stage) {
+            if (s == 2) addRipple() // every exhale sends a wave out, like a drop on still water
+            nextRipple = time + 1.3f
+        }
+        stage = s; progress = p; time += dt
+        val e = (0.5f - 0.5f * cos(PI * p)).toFloat()
+        val target = when (s) {
+            0 -> 0.42f + 0.58f * e
+            1 -> 1f
+            2 -> 1f - 0.58f * e
+            else -> 0.42f
+        }
+        radius += (target - radius) * (1f - kotlin.math.exp(-dt * 14f))
+        val c = phaseColors[s.coerceIn(0, 3)]
+        val k = 1f - kotlin.math.exp(-dt * 2.2f)
+        for (i in 0..2) col[i] += (c[i] - col[i]) * k
+        if (s == 2 && time > nextRipple) {
+            addRipple(); nextRipple = time + 1.6f
+        }
+        // breathing in draws the light inward, breathing out lets it drift away; holding: a slow orbit
+        val dir = when (s) { 0 -> -0.32f; 2 -> 0.22f; else -> 0.03f }
+        for (i in 0 until n) {
+            dist[i] += dir * spd[i] * dt
+            if (dist[i] < 0f) { dist[i] += 1f; ang[i] = Random.nextFloat() * 6.283f }
+            if (dist[i] > 1f) { dist[i] -= 1f; ang[i] = Random.nextFloat() * 6.283f }
+            ang[i] += dt * (if (s == 1 || s == 3) 0.12f else 0.025f) * spd[i]
+        }
+    }
+}
+
 /** Full screen breathing guide, in sync with the rain (the mixer drives the rhythm). */
 @Composable
 fun BreathingScreen(player: PlayerState, haptics: Boolean, vm: MainViewModel) {
     BackHandler { vm.stopBreathing() }
+    val anim = remember { BreathAnim() }
+    val frame = remember { mutableLongStateOf(0L) }
+    // only these two change the layout, and only a few times per breath
     var stage by remember { mutableIntStateOf(0) }
-    var progress by remember { mutableFloatStateOf(0f) }
+    var countdown by remember { mutableIntStateOf(0) }
+    var breaths by remember { mutableIntStateOf(0) }
+    val seconds = remember(player.breathPatternName) {
+        BreathPattern.all.firstOrNull { it.name == player.breathPatternName }?.seconds ?: floatArrayOf(5f, 0f, 5f, 0f)
+    }
     val context = LocalContext.current
     val vibrator = remember { vibratorOf(context) }
     LaunchedEffect(haptics) {
         var last = -1
+        var lastNs = 0L
         while (true) {
-            withFrameNanos { }
+            val now = withFrameNanos { it }
+            val dt = if (lastNs == 0L) 0f else ((now - lastNs) / 1e9f).coerceIn(0f, 0.05f)
+            lastNs = now
             val (s, p) = vm.controller.breathPhase()
             if (s != last) {
                 // gentle cue at every new phase: one tap to breathe in, two to breathe out
@@ -537,17 +628,15 @@ fun BreathingScreen(player: PlayerState, haptics: Boolean, vm: MainViewModel) {
                         else -> vibrator.vibrate(VibrationEffect.createOneShot(20, 40))
                     }
                 }
+                if (s == 0 && last != -1) breaths++
                 last = s
+                stage = s
             }
-            stage = s; progress = p
+            val c = kotlin.math.ceil(seconds.getOrElse(s) { 0f } * (1f - p)).toInt().coerceAtLeast(1)
+            if (c != countdown) countdown = c
+            anim.step(dt, s, p)
+            frame.longValue = now
         }
-    }
-    val ease = { x: Float -> (0.5f - 0.5f * cos(PI * x)).toFloat() }
-    val scale = when (stage) {
-        0 -> 0.45f + 0.55f * ease(progress)
-        1 -> 1f
-        2 -> 1f - 0.55f * ease(progress)
-        else -> 0.45f
     }
     val label = when (stage) {
         0 -> "Einatmen"
@@ -555,45 +644,159 @@ fun BreathingScreen(player: PlayerState, haptics: Boolean, vm: MainViewModel) {
         2 -> "Ausatmen"
         else -> "Ruhen"
     }
+    val total = player.breathTotalMs.coerceAtLeast(1L)
+    val done = (1f - player.breathRemainingMs.toFloat() / total).coerceIn(0f, 1f)
     Box(Modifier.fillMaxSize().background(Rain.Night)) {
-        SceneArt("breath", Modifier.fillMaxSize(), fadeBottom = false, dim = 0.45f)
-        RainCanvas(Modifier.fillMaxSize(), playing = true, density = 50, color = Color(0xFF9FD8CB))
+        SceneArt("breath", Modifier.fillMaxSize(), fadeBottom = false, dim = 0.55f)
+        RainCanvas(Modifier.fillMaxSize(), playing = true, density = 36, color = Color(0xFF9FD8CB))
         Canvas(Modifier.fillMaxSize()) {
-            val c = Offset(size.width / 2, size.height * 0.45f)
-            val maxR = size.minDimension * 0.36f
-            val r = maxR * scale
+            frame.longValue // redraw every frame (draw phase only)
+            val a = anim
+            val tint = Color(a.col[0], a.col[1], a.col[2])
+            val c = Offset(size.width / 2, size.height * 0.44f)
+            val maxR = size.minDimension * 0.31f
+            val r = maxR * a.radius
+
+            // aura of the whole scene, breathing with the orb
             drawCircle(
-                Brush.radialGradient(listOf(Rain.Calm.copy(alpha = 0.3f), Color.Transparent), c, r * 1.7f),
-                r * 1.7f, c,
+                Brush.radialGradient(listOf(tint.copy(alpha = 0.16f + 0.14f * a.radius), Color.Transparent), c, maxR * 2.6f),
+                maxR * 2.6f, c,
             )
-            drawCircle(Rain.Calm.copy(alpha = 0.2f), r, c)
-            drawCircle(Rain.Calm.copy(alpha = 0.85f), r, c, style = Stroke(width = 3.dp.toPx()))
-            drawCircle(Color.White.copy(alpha = 0.22f), maxR, c, style = Stroke(width = 1.dp.toPx()))
+            // ripples on the pond
+            for (st in a.ripple) {
+                val age = a.time - st
+                if (age < 0f || age > 5.5f) continue
+                val x = age / 5.5f
+                val rr = r + (maxR * 1.9f) * (1f - (1f - x) * (1f - x))
+                val al = (1f - x) * (1f - x) * 0.55f
+                drawCircle(tint.copy(alpha = al), rr, c, style = Stroke(width = (2.4f - 1.6f * x).dp.toPx()))
+                drawCircle(Color.White.copy(alpha = al * 0.35f), rr * 0.985f, c, style = Stroke(width = 0.8.dp.toPx()))
+            }
+            // particles of light
+            for (i in 0 until a.n) {
+                val d = a.dist[i]
+                val pr = r * 1.04f + d * maxR * 1.55f
+                val fade = kotlin.math.sin(PI.toFloat() * d)
+                val twinkle = 0.65f + 0.35f * kotlin.math.sin(a.time * 2.3f + a.tw[i])
+                val alpha = (fade * twinkle * 0.8f).coerceIn(0f, 1f)
+                if (alpha < 0.02f) continue
+                val pos = Offset(c.x + cos(a.ang[i]) * pr, c.y + kotlin.math.sin(a.ang[i]) * pr)
+                val ps = a.sz[i] * 1.5.dp.toPx()
+                drawCircle(tint.copy(alpha = alpha * 0.25f), ps * 3.2f, pos)
+                drawCircle(Color.White.copy(alpha = alpha), ps, pos)
+            }
+            // the orb: soft halo, glassy body lit from the upper left, a slowly turning inner shimmer
+            drawCircle(
+                Brush.radialGradient(listOf(tint.copy(alpha = 0.55f), tint.copy(alpha = 0.18f), Color.Transparent), c, r * 1.55f),
+                r * 1.55f, c,
+            )
+            drawCircle(
+                Brush.radialGradient(
+                    listOf(
+                        Color.White.copy(alpha = 0.85f),
+                        tint.copy(alpha = 0.85f),
+                        tint.copy(alpha = 0.55f).compositeOver(Color(0xFF0B1A33)),
+                    ),
+                    center = Offset(c.x - r * 0.32f, c.y - r * 0.38f), radius = r * 1.45f,
+                ),
+                r, c,
+            )
+            rotate(a.time * 9f, c) {
+                drawCircle(
+                    Brush.sweepGradient(
+                        listOf(Color.Transparent, Color.White.copy(alpha = 0.16f), Color.Transparent, tint.copy(alpha = 0.22f), Color.Transparent),
+                        c,
+                    ),
+                    r * 0.96f, c,
+                )
+            }
+            drawCircle(
+                Brush.radialGradient(listOf(Color.White.copy(alpha = 0.55f), Color.Transparent), Offset(c.x - r * 0.38f, c.y - r * 0.45f), r * 0.42f),
+                r * 0.42f, Offset(c.x - r * 0.38f, c.y - r * 0.45f),
+            )
+            drawCircle(Color.White.copy(alpha = 0.35f), r, c, style = Stroke(width = 1.2.dp.toPx()))
+
+            // progress of the current phase around the orb's largest size
+            val ringR = maxR * 1.18f
+            val sw = 3.dp.toPx()
+            drawCircle(Color.White.copy(alpha = 0.10f), ringR, c, style = Stroke(width = sw))
+            val sweep = 360f * a.progress
+            drawArc(
+                tint.copy(alpha = 0.9f), -90f, sweep, false,
+                topLeft = Offset(c.x - ringR, c.y - ringR), size = Size(ringR * 2, ringR * 2),
+                style = Stroke(width = sw, cap = StrokeCap.Round),
+            )
+            val tip = Math.toRadians((sweep - 90f).toDouble())
+            val tp = Offset(c.x + (cos(tip) * ringR).toFloat(), c.y + (kotlin.math.sin(tip) * ringR).toFloat())
+            drawCircle(tint.copy(alpha = 0.35f), sw * 3f, tp)
+            drawCircle(Color.White, sw * 0.9f, tp)
         }
+        // session progress
         Column(
-            Modifier.fillMaxWidth().align(Alignment.TopCenter).statusBarsPadding().padding(top = 24.dp),
+            Modifier.fillMaxWidth().align(Alignment.TopCenter).statusBarsPadding().padding(top = 20.dp, start = 32.dp, end = 32.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Text(player.breathPatternName, style = MaterialTheme.typography.titleMedium, color = Color(0xFFD5E2F0))
+            Text(player.breathPatternName, style = MaterialTheme.typography.titleMedium, color = Color(0xFFE3ECF7))
             Text(
-                "noch ${formatClock(player.breathRemainingMs)}", style = MaterialTheme.typography.bodyMedium,
-                color = Color(0xFFAFC2D6),
+                seconds.filter { it > 0f }.joinToString(" · ") { "${it.roundToInt()}" } + " Sekunden",
+                style = MaterialTheme.typography.bodySmall, color = Color(0xFFAFC2D6),
             )
+            Spacer(Modifier.height(12.dp))
+            Box(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)).background(Color.White.copy(alpha = 0.12f))) {
+                Box(
+                    Modifier.fillMaxWidth(done).height(4.dp).clip(RoundedCornerShape(2.dp))
+                        .background(Brush.horizontalGradient(listOf(Rain.Calm.copy(alpha = 0.6f), Rain.Calm))),
+                )
+            }
+            Spacer(Modifier.height(6.dp))
+            Row(Modifier.fillMaxWidth()) {
+                Text(
+                    if (breaths == 0) "Atemzug 1" else "Atemzug ${breaths + 1}",
+                    style = MaterialTheme.typography.bodySmall, color = Color(0xFFAFC2D6), modifier = Modifier.weight(1f),
+                )
+                Text("noch ${formatClock(player.breathRemainingMs)}", style = MaterialTheme.typography.bodySmall, color = Color(0xFFAFC2D6))
+            }
         }
-        Text(
-            label, fontSize = 34.sp, fontWeight = FontWeight.Light, color = Color.White, textAlign = TextAlign.Center,
-            modifier = Modifier.align(Alignment.Center).padding(bottom = 60.dp),
-        )
+        // phase and seconds, at the orb's centre
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            Column(
+                Modifier.align(Alignment.TopCenter).padding(top = maxHeight * 0.44f - 46.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                AnimatedContent(
+                    targetState = label,
+                    transitionSpec = {
+                        (fadeIn(tween(700)) + slideInVertically(tween(700)) { it / 3 }) togetherWith
+                            (fadeOut(tween(500)) + slideOutVertically(tween(500)) { -it / 3 })
+                    },
+                    label = "phase",
+                ) { l ->
+                    Text(l, fontSize = 30.sp, fontWeight = FontWeight.Light, color = Color.White, textAlign = TextAlign.Center, letterSpacing = 1.sp)
+                }
+                AnimatedContent(
+                    targetState = countdown,
+                    transitionSpec = { fadeIn(tween(300)) togetherWith fadeOut(tween(300)) },
+                    label = "count",
+                ) { n ->
+                    Text("$n", fontSize = 40.sp, fontWeight = FontWeight.ExtraLight, color = Color.White.copy(alpha = 0.92f))
+                }
+            }
+        }
         Column(
-            Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 32.dp),
+            Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 28.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Text(
-                "Folge dem Kreis – oder schließ die Augen und folge dem Regen.",
+                when (stage) {
+                    0 -> "Langsam durch die Nase – der Bauch hebt sich."
+                    1 -> "Ganz ruhig halten, die Schultern sinken lassen."
+                    2 -> "Lang und weich ausatmen, wie durch einen Strohhalm."
+                    else -> "Einfach da sein. Der Regen trägt dich."
+                },
                 style = MaterialTheme.typography.bodyMedium, color = Color(0xFFC5D5E5),
                 textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 32.dp),
             )
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(14.dp))
             TextButton(onClick = { vm.stopBreathing() }) { Text("Beenden", color = Color.White) }
         }
     }

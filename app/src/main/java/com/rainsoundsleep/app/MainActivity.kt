@@ -40,6 +40,10 @@ class MainActivity : ComponentActivity() {
             }
         }
 
+        // decode the pictures in the background before the first screens need them
+        com.rainsoundsleep.app.ui.ArtCache.prewarm(
+            this, lifecycleScope, com.rainsoundsleep.app.ui.artKeyFor((application as RainApp).controller.state.value.mix),
+        )
         setContent {
             RainTheme { MainScreen(vm) }
         }

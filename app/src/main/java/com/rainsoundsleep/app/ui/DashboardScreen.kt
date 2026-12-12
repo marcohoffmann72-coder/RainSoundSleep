@@ -1,5 +1,7 @@
 package com.rainsoundsleep.app.ui
 
+import androidx.compose.foundation.interaction.MutableInteractionSource
+
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
@@ -419,13 +421,14 @@ private fun QuickTimers(player: PlayerState, vm: MainViewModel, modifier: Modifi
 
 @Composable
 private fun FavoriteTile(mix: Mix, active: Boolean, onClick: () -> Unit) {
+    val src = remember { MutableInteractionSource() }
     Surface(
         onClick = onClick, shape = RoundedCornerShape(18.dp), color = Rain.Card,
         border = BorderStroke(if (active) 2.dp else 1.dp, if (active) Rain.Drop else Rain.Line),
-        modifier = Modifier.width(132.dp).height(96.dp),
+        modifier = Modifier.width(132.dp).height(96.dp).pressScale(src), interactionSource = src,
     ) {
         Box {
-            SceneArt(artKeyFor(mix), Modifier.matchParentSize(), fadeBottom = false, dim = 0.25f)
+            SceneArt(artKeyFor(mix), Modifier.matchParentSize(), fadeBottom = false, dim = 0.25f, small = true)
             Box(Modifier.matchParentSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xCC050912)))))
             Text(
                 mix.name, style = MaterialTheme.typography.labelLarge, color = Color.White, maxLines = 2,
@@ -444,12 +447,14 @@ private fun SceneCard(
     onClick: () -> Unit,
     onFavorite: () -> Unit,
 ) {
+    val src = remember { MutableInteractionSource() }
     Surface(
-        onClick = onClick, modifier = modifier.height(196.dp), shape = CardShape, color = Rain.Card,
+        onClick = onClick, modifier = modifier.height(196.dp).pressScale(src), shape = CardShape, color = Rain.Card,
         border = BorderStroke(if (active) 2.dp else 1.dp, if (active) Rain.DropSoft else Rain.GlassLine),
+        interactionSource = src,
     ) {
         Box {
-            SceneArt(mix.icon, Modifier.matchParentSize(), fadeBottom = false)
+            SceneArt(mix.icon, Modifier.matchParentSize(), fadeBottom = false, small = true)
             Box(
                 Modifier.matchParentSize().background(
                     Brush.verticalGradient(0f to Color.Transparent, 0.45f to Color(0x22050912), 1f to Color(0xEE050912))
@@ -458,10 +463,11 @@ private fun SceneCard(
             Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (active) {
                     Surface(shape = RoundedCornerShape(10.dp), color = Rain.Drop) {
-                        Text(
-                            "läuft", style = MaterialTheme.typography.labelLarge, color = Color(0xFF04122B),
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-                        )
+                        Row(Modifier.padding(horizontal = 8.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                            PlayingBars(Color(0xFF04122B), Modifier.size(12.dp))
+                            Spacer(Modifier.width(5.dp))
+                            Text("läuft", style = MaterialTheme.typography.labelLarge, color = Color(0xFF04122B))
+                        }
                     }
                 }
                 if (mix.gentle || mix.windDown) {

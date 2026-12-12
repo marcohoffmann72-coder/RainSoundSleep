@@ -15,7 +15,8 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.runtime.getValue
 import com.rainsoundsleep.app.R
 import com.rainsoundsleep.app.data.Mix
 import kotlinx.coroutines.delay
@@ -61,23 +62,65 @@ fun artKeyFor(mix: Mix): String {
     }
 }
 
-/** Full size scene picture with a soft fade into the app background at the bottom. */
+/**
+ * Decoded scene pictures, shared by all screens. Decoding a 1080×1350 picture takes tens of
+ * milliseconds – done on the UI thread every time a card scrolled into view, that was the
+ * occasional stutter. Now each picture is decoded once, in the background, and kept (LRU).
+ */
+object ArtCache {
+    private val cache = object : android.util.LruCache<Int, androidx.compose.ui.graphics.ImageBitmap>(
+        (Runtime.getRuntime().maxMemory() / 6).coerceAtMost(64L * 1024 * 1024).toInt()
+    ) {
+        override fun sizeOf(key: Int, value: androidx.compose.ui.graphics.ImageBitmap) = value.width * value.height * 4
+    }
+
+    fun peek(res: Int): androidx.compose.ui.graphics.ImageBitmap? = cache.get(res)
+
+    suspend fun load(context: android.content.Context, res: Int): androidx.compose.ui.graphics.ImageBitmap =
+        cache.get(res) ?: kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            val bmp = android.graphics.BitmapFactory.decodeResource(context.resources, res)
+            bmp.prepareToDraw() // upload to the GPU ahead of the first frame
+            bmp.asImageBitmap().also { cache.put(res, it) }
+        }
+
+    /** Small pictures of all scenes plus the big one of the current scene, right at app start. */
+    fun prewarm(context: android.content.Context, scope: kotlinx.coroutines.CoroutineScope, currentKey: String) {
+        scope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching {
+                load(context, artRes(currentKey))
+                artKeys.forEach { load(context, com.rainsoundsleep.app.widget.widgetArt(it)) }
+            }
+        }
+    }
+}
+
+/**
+ * Scene picture with a soft fade into the app background at the bottom.
+ * [small]: the 432×540 version, for cards and tiles (sharp enough there, a sixth of the memory).
+ */
 @Composable
-fun SceneArt(key: String, modifier: Modifier = Modifier, fadeBottom: Boolean = true, dim: Float = 0f) {
-    Crossfade(key, modifier, label = "art") { k ->
-        Box(Modifier.fillMaxSize()) {
-            Image(
-                painterResource(artRes(k)), contentDescription = null, contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize().drawWithContent {
-                    drawContent()
-                    if (dim > 0f) drawRect(Color.Black.copy(alpha = dim))
-                    if (fadeBottom) drawRect(
-                        Brush.verticalGradient(
-                            0f to Color.Transparent, 0.55f to Color.Transparent, 1f to Rain.Night,
-                        )
-                    )
-                },
+fun SceneArt(key: String, modifier: Modifier = Modifier, fadeBottom: Boolean = true, dim: Float = 0f, small: Boolean = false) {
+    val res = if (small) com.rainsoundsleep.app.widget.widgetArt(key) else artRes(key)
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val bitmap by androidx.compose.runtime.produceState(ArtCache.peek(res), res) {
+        value = ArtCache.peek(res) ?: runCatching { ArtCache.load(context, res) }.getOrNull()
+    }
+    Box(
+        modifier.background(Rain.Deep).drawWithContent {
+            drawContent()
+            if (dim > 0f) drawRect(Color.Black.copy(alpha = dim))
+            if (fadeBottom) drawRect(
+                Brush.verticalGradient(0f to Color.Transparent, 0.55f to Color.Transparent, 1f to Rain.Night)
             )
+        }
+    ) {
+        Crossfade(bitmap, Modifier.fillMaxSize(), animationSpec = tween(450), label = "art") { b ->
+            if (b != null) {
+                Image(
+                    androidx.compose.ui.graphics.painter.BitmapPainter(b), contentDescription = null,
+                    contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize(),
+                )
+            }
         }
     }
 }

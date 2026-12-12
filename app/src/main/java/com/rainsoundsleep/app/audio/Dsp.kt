@@ -1,6 +1,8 @@
 package com.rainsoundsleep.app.audio
 
 import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.max
 import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.ln
@@ -245,3 +247,154 @@ fun sliderToGain(v: Float): Float {
     return dbToGain(-48f * (1f - v) * (1f - v) * 0.85f - 48f * (1f - v) * 0.15f)
 }
 
+
+/**
+ * Softens only the rare, extreme spikes of a recording (a big drop right at the microphone, a
+ * crackle of the fire) – everything up to [crestDb] above the running level stays untouched.
+ * Above it the level is reduced 4:1 with a 2 ms look-ahead, so nothing clicks. Rain then stays
+ * lively but never startles, and the master limiter no longer has to pump.
+ */
+class TransientTamer(crestDb: Float = 22f) {
+    private val crestGain = Math.pow(10.0, crestDb / 20.0).toFloat()
+    private val la = 96
+    private val dl = FloatArray(la)
+    private val dr = FloatArray(la)
+    private var idx = 0
+    private var gain = 1f
+    // the lowest gain needed is held for the whole look-ahead, so even a 0.1 ms click is fully caught
+    private var held = 1f
+    private var holdLeft = 0
+    private val attack = (1.0 - exp(-5.0 / la)).toFloat()
+    private val release = (1.0 - exp(-1.0 / (0.06 * SAMPLE_RATE))).toFloat()
+
+    // Background level of the rain: the median of the last second, measured in 5 ms blocks. A loud
+    // drop or crackle fills only one or two blocks and cannot move the median, while a real change
+    // of the rain (or a fade-in) is followed within half a second.
+    private val step = 240
+    private var acc = 0f
+    private var accN = 0
+    private val hist = FloatArray(200)
+    private val sorted = FloatArray(200)
+    private var histN = 0
+    private var histIdx = 0
+    private var thr = Float.MAX_VALUE
+
+    /** In place. */
+    fun process(l: FloatArray, r: FloatArray, n: Int) {
+        for (i in 0 until n) {
+            val xl = l[i]
+            val xr = r[i]
+            acc += 0.5f * (xl * xl + xr * xr)
+            if (++accN == step) {
+                hist[histIdx] = acc / step
+                histIdx = if (histIdx + 1 == hist.size) 0 else histIdx + 1
+                if (histN < hist.size) histN++
+                System.arraycopy(hist, 0, sorted, 0, histN)
+                java.util.Arrays.sort(sorted, 0, histN)
+                val ms = sorted[histN / 2]
+                // mean square → amplitude, plus the allowed crest
+                thr = (kotlin.math.sqrt(ms) * crestGain).coerceAtLeast(1e-5f)
+                acc = 0f; accN = 0
+            }
+            val peak = max(abs(xl), abs(xr))
+            val target = if (peak > thr) Math.pow((thr / peak).toDouble(), 0.75).toFloat() else 1f
+            if (target <= held) {
+                held = target; holdLeft = la
+            } else if (holdLeft > 0) holdLeft-- else held = target
+            gain += (held - gain) * (if (held < gain) attack else release)
+            val ol = dl[idx]
+            val or = dr[idx]
+            dl[idx] = xl
+            dr[idx] = xr
+            idx = if (idx + 1 == la) 0 else idx + 1
+            l[i] = ol * gain
+            r[i] = or * gain
+        }
+    }
+
+    fun reset() {
+        dl.fill(0f); dr.fill(0f); gain = 1f; held = 1f; holdLeft = 0; thr = Float.MAX_VALUE; acc = 0f; accN = 0; histN = 0; histIdx = 0
+    }
+}
+
+/**
+ * The listener's sound settings, after the scene's own tone: bass and treble shelves, a high-pass
+ * for phone speakers, stereo width and a headphone crossfeed (a little of each side, low-passed
+ * and 0.3 ms late, reaches the other ear – as with speakers in a room; less tiring on headphones).
+ */
+class UserSound {
+    @Volatile var bassDb = 0f
+    @Volatile var trebleDb = 0f
+    @Volatile var width = 1f
+    @Volatile var crossfeed = false
+    @Volatile var speaker = false
+
+    private val eq = Array(4) { Biquad() }
+    private val hp = Array(2) { Biquad() }
+    private val xLp = Array(2) { Biquad() }
+    private var lastBass = Float.NaN
+    private var lastTreble = Float.NaN
+    private var hpOn = false
+    private var eqOn = false
+    private val xd = 14
+    private val xl = FloatArray(xd)
+    private val xr = FloatArray(xd)
+    private var xi = 0
+    private val widthSmooth = Smoother(0.3f, 1f)
+    private val xfSmooth = Smoother(0.3f, 0f)
+
+    init {
+        xLp[0].lowpass(700f, 0.5f); xLp[1].lowpass(700f, 0.5f)
+        hp[0].highpass(150f, 0.71f); hp[1].highpass(150f, 0.71f)
+    }
+
+    fun process(l: FloatArray, r: FloatArray, n: Int) {
+        val b = bassDb.coerceIn(-12f, 12f)
+        val t = trebleDb.coerceIn(-12f, 12f)
+        if (b != lastBass || t != lastTreble) {
+            eq[0].lowShelf(120f, b, 0.8f); eq[1].lowShelf(120f, b, 0.8f)
+            eq[2].highShelf(5000f, t, 0.8f); eq[3].highShelf(5000f, t, 0.8f)
+            lastBass = b; lastTreble = t
+        }
+        val doEq = abs(b) > 0.05f || abs(t) > 0.05f
+        if (doEq != eqOn) {
+            if (doEq) eq.forEach { it.reset() }
+            eqOn = doEq
+        }
+        val doHp = speaker
+        if (doHp != hpOn) {
+            hp.forEach { it.reset() }; hpOn = doHp
+        }
+        widthSmooth.target = width.coerceIn(0f, 1.6f)
+        xfSmooth.target = if (crossfeed) 0.32f else 0f
+        val wNow = widthSmooth.value
+        val xfNow = xfSmooth.value
+        if (!doEq && !doHp && abs(wNow - 1f) < 0.001f && abs(widthSmooth.target - 1f) < 0.001f && xfNow < 0.0005f && !crossfeed) return
+        for (i in 0 until n) {
+            var a = l[i]
+            var c = r[i]
+            if (doEq) {
+                a = eq[2].process(eq[0].process(a)); c = eq[3].process(eq[1].process(c))
+            }
+            if (doHp) {
+                a = hp[0].process(a); c = hp[1].process(c)
+            }
+            val w = widthSmooth.next()
+            val m = 0.5f * (a + c)
+            val s = 0.5f * (a - c) * w
+            a = m + s; c = m - s
+            val xf = xfSmooth.next()
+            if (xf > 0.0005f) {
+                val dla = xl[xi]
+                val dlc = xr[xi]
+                xl[xi] = a; xr[xi] = c
+                xi = if (xi + 1 == xd) 0 else xi + 1
+                val norm = 1f / (1f + 0.6f * xf)
+                val na = (a + xf * xLp[0].process(dlc)) * norm
+                val nc = (c + xf * xLp[1].process(dla)) * norm
+                a = na; c = nc
+            }
+            l[i] = a; r[i] = c
+        }
+    }
+}

@@ -30,6 +30,10 @@ class Mixer(
     @Volatile var windDown = 0f
     /** Gentle mode for anxiety: softens transients and sharp highs. */
     @Volatile var gentle = false
+    /** "Leise Nacht": the soft compressor of the gentle mode for every scene (thunder and drops rounded off). */
+    @Volatile var nightComp = false
+    /** The listener's own sound settings (bass, treble, width, headphones, phone speaker). */
+    val userSound = UserSound()
 
     /** Lightning callback (audio thread!): strength 0..1, distance 0..1. */
     @Volatile var onLightning: ((Float, Float) -> Unit)? = null
@@ -112,11 +116,13 @@ class Mixer(
         val calib = dbToGain(def.calibrationDb) * when (def.kind) {
             LayerKind.RECORDING -> 1f
             LayerKind.SYNTH_RAIN -> 0.55f
-            LayerKind.SYNTH_DRIPS -> 0.5f
+            LayerKind.SYNTH_DRIPS -> 0.7f // measured −38.5 LUFS at 0.5 (others ≈ −29): a little more present
             LayerKind.SYNTH_BROWN -> 0.5f
-            LayerKind.SYNTH_PINK -> 0.45f
+            LayerKind.SYNTH_PINK -> 0.3f // measured 3.5 dB louder than the rain layers at 0.45
             LayerKind.SYNTH_BOWL -> 0.15f
         }
+        /** Recordings with very spiky drops or crackles get their extreme peaks softened. */
+        val tamer = TAMED[def.id]?.let { TransientTamer(it) }
         var requested = false
         var silentFrames = 0
         val isRain = def.category == LayerCategory.RAIN || def.kind == LayerKind.SYNTH_RAIN
@@ -151,6 +157,8 @@ class Mixer(
     private val inL = FloatArray(maxBlock)
     private val inR = FloatArray(maxBlock)
     private val gains = FloatArray(maxBlock)
+    private val tmpL = FloatArray(maxBlock)
+    private val tmpR = FloatArray(maxBlock)
 
     private val indoorSmooth = Smoother(0.5f)
     private val indoorLp = Array(4) { Biquad() }
@@ -249,7 +257,20 @@ class Mixer(
             layer.silentFrames = 0
             if (snapLayers) layer.gain.snap(target)
             for (i in 0 until n) gains[i] = layer.gain.next()
-            if (layer.def.inside) layer.render(inL, inR, n, gains) else layer.render(outL, outR, n, gains)
+            val dstL = if (layer.def.inside) inL else outL
+            val dstR = if (layer.def.inside) inR else outR
+            val tamer = layer.tamer
+            if (tamer != null) {
+                java.util.Arrays.fill(tmpL, 0, n, 0f)
+                java.util.Arrays.fill(tmpR, 0, n, 0f)
+                layer.render(tmpL, tmpR, n, gains)
+                tamer.process(tmpL, tmpR, n)
+                for (i in 0 until n) {
+                    dstL[i] += tmpL[i]; dstR[i] += tmpR[i]
+                }
+            } else {
+                layer.render(dstL, dstR, n, gains)
+            }
         }
 
         if (thunder.enabled) {
@@ -294,6 +315,13 @@ class Mixer(
         }
 
         toneBlock(n)
+        // the listener's sound settings act on everything, the inside sounds (fire) included
+        for (i in 0 until n) {
+            outL[i] += inL[i]; outR[i] += inR[i]
+        }
+        java.util.Arrays.fill(inL, 0, n, 0f)
+        java.util.Arrays.fill(inR, 0, n, 0f)
+        userSound.process(outL, outR, n)
 
         masterSmooth.target = master.coerceIn(0f, 1f) * duck * dbToGain(-9f * windDown.coerceIn(0f, 1f))
         var peakOut = 0f
@@ -357,7 +385,7 @@ class Mixer(
 
     private fun toneBlock(n: Int) {
         toneSmooth.target = (warmth + 0.7f * windDown + (if (gentle) 0.45f else 0f)).coerceIn(-1f, 1.6f)
-        gentleSmooth.target = if (gentle) 1f else 0f
+        gentleSmooth.target = if (gentle || nightComp) 1f else 0f
         val t = toneSmooth.nextBlock(n)
         val gm = gentleSmooth.nextBlock(n)
         if (abs(t) > 0.01f) {
@@ -417,6 +445,12 @@ class Mixer(
     companion object {
         private const val LIMIT = 0.89f
         private const val UNLOAD_AFTER = 60 * SAMPLE_RATE
+        /** Measured crest factor > 30 dB (single drops or crackles far above the rain's level). */
+        /** Layer → allowed crest above the median level (dB). The fire keeps more of its crackle. */
+        private val TAMED = mapOf(
+            "rain_forest" to 22f, "rain_tent" to 22f, "rain_umbrella" to 22f, "rain_soft" to 22f,
+            "fireplace" to 30f,
+        )
         private const val MAX_HOLD = SAMPLE_RATE * 3 / 2
     }
 }
