@@ -31,7 +31,7 @@ Updates lassen sich direkt über die vorhandene Version installieren (fester Sig
   Wasser, Bergen, Nebel, Glühwürmchen, Sternschnuppen, Schilf und Seerosen – Lichtkugel mit sich öffnender Blüte,
   Spiegelung im Wasser, Wellenringe bei jedem Ausatmen, Regentropfen auf dem Wasser, Zyklus-Ring, Countdown.
   Bildgenaue Uhr, gekoppelt an die gemessene Audio-Latenz (auch Bluetooth). Der Regen folgt dem Atem
-  sample-genau: ±7 dB und heller/dunkler, dazu eine Klangschale bei jedem Wechsel. Neu: Seufzer-Atmung
+  sample-genau: sanft ±4 dB und etwas heller/dunkler, dazu eine Klangschale bei jedem Wechsel. Neu: Seufzer-Atmung
   (Cyclic Sighing, Balban et al., Cell Reports Medicine 2023).
 - **Neue Feldaufnahmen** (Freesound, CC0, volle Bandbreite, 120-s-Ausschnitte): Starkregen, Zelt,
   große Blätter, Wald, Regenschirm, Dachfenster, binaurales Kaminfeuer – ersetzen kurze, teils auf 11 kHz

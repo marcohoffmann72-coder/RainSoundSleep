@@ -3,7 +3,8 @@
 Alle Aufnahmen werden mit `tools/build_sounds.py` aus den Originalen erzeugt: 48 kHz Stereo,
 20-Hz-Hochpass, ruhigster Ausschnitt (ohne Klopfer/Knackser), Lautheit nach EBU R128 angeglichen,
 True-Peak ≤ −1 dBFS, Ogg Vorbis q7.
-Donner: einzelne Einschläge/Grollen ungefiltert und ohne Tonhöhenänderung geschnitten,
+Donner: einzelne Einschläge/Grollen ohne Tonhöhenänderung geschnitten, der Regen der Original-Aufnahme
+spektral entfernt (damit nur der Donner über dem Regen der App liegt),
 jeweils an den lautesten 4 Sekunden angeglichen.
 
 | Datei | Original | Urheber | Lizenz |

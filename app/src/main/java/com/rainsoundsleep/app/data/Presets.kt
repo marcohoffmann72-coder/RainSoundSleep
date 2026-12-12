@@ -5,8 +5,8 @@ object Presets {
     val all = listOf(
         Mix(
             id = "preset_landregen", name = "Sanfter Landregen", icon = "rain",
-            description = "Gleichmäßiger Regen auf Dach und Laub",
-            volumes = mapOf("rain_roof" to 0.5f, "rain_leaves" to 0.7f), liveliness = 0.5f,
+            description = "Gleichmäßiger Regen auf dem Dach",
+            volumes = mapOf("rain_roof" to 0.75f, "rain_soft" to 0.35f), liveliness = 0.5f,
         ),
         Mix(
             id = "preset_gewitternacht", name = "Gewitternacht", icon = "storm",
@@ -46,7 +46,7 @@ object Presets {
         Mix(
             id = "preset_tiefschlaf", name = "Tiefschlaf", icon = "moon",
             description = "Weicher Regen, wird zum Timer-Ende leiser und dunkler",
-            volumes = mapOf("rain_coast" to 0.55f, "rain_roof" to 0.45f, "synth_brown" to 0.3f),
+            volumes = mapOf("synth_rain" to 0.65f, "synth_pink" to 0.3f, "synth_brown" to 0.35f, "rain_roof" to 0.3f),
             liveliness = 0.15f, warmth = 0.25f, windDown = true,
         ),
         Mix(
@@ -57,7 +57,7 @@ object Presets {
         Mix(
             id = "preset_grollen", name = "Fernes Grollen", icon = "cloud",
             description = "Leiser Regen, das Gewitter zieht vorbei",
-            volumes = mapOf("rain_soft" to 0.55f, "rain_leaves" to 0.4f),
+            volumes = mapOf("rain_soft" to 0.6f, "synth_rain" to 0.4f),
             thunderOn = true, thunderLevel = 0.6f, thunderFrequency = 0.35f, thunderDistance = 0.6f, liveliness = 0.4f,
             stormPass = true,
         ),
@@ -84,7 +84,7 @@ object Presets {
         Mix(
             id = "preset_hafen", name = "Sicherer Hafen", icon = "harbor",
             description = "Für unruhige Gedanken: gleichmäßig, ohne Überraschungen",
-            volumes = mapOf("rain_coast" to 0.55f, "rain_roof" to 0.45f, "synth_pink" to 0.2f),
+            volumes = mapOf("synth_rain" to 0.6f, "synth_pink" to 0.35f, "rain_roof" to 0.4f),
             liveliness = 0.08f, warmth = 0.35f, gentle = true,
         ),
     )
@@ -93,7 +93,7 @@ object Presets {
     val breath = Mix(
         id = "preset_atem", name = "Atem-Regen", icon = "breath",
         description = "Der Regen atmet mit dir",
-        volumes = mapOf("rain_roof" to 0.6f, "rain_coast" to 0.4f), liveliness = 0f, warmth = 0.2f, gentle = true,
+        volumes = mapOf("rain_roof" to 0.6f, "synth_rain" to 0.35f), liveliness = 0f, warmth = 0.2f, gentle = true,
     )
 
     val default = all.first()

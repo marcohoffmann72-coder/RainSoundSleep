@@ -129,9 +129,9 @@
    1.4,
    24.0
   ],
-  "seconds": 21.1,
+  "seconds": 20.9,
   "loudness_in": -10.6,
-  "peak_db": -2.7
+  "peak_db": -2.6
  },
  "thunder_near_2": {
   "src": "fs-195259-thunder.ogg",
@@ -139,7 +139,7 @@
    1.0,
    22.0
   ],
-  "seconds": 20.6,
+  "seconds": 19.7,
   "loudness_in": -8.4,
   "peak_db": -2.1
  },
@@ -149,7 +149,7 @@
    96.8,
    118.0
   ],
-  "seconds": 20.7,
+  "seconds": 17.4,
   "loudness_in": -11.0,
   "peak_db": -1.4
  },
@@ -209,8 +209,8 @@
    13.0,
    34.0
   ],
-  "seconds": 21.0,
-  "loudness_in": -11.9,
+  "seconds": 18.1,
+  "loudness_in": -12.0,
   "peak_db": -1.8
  },
  "thunder_near_5": {
@@ -220,7 +220,7 @@
    24.0
   ],
   "seconds": 23.1,
-  "loudness_in": -19.9,
+  "loudness_in": -19.0,
   "peak_db": -1.0
  },
  "thunder_near_6": {
@@ -231,7 +231,7 @@
   ],
   "seconds": 22.0,
   "loudness_in": -12.9,
-  "peak_db": -2.0
+  "peak_db": -1.9
  },
  "thunder_near_7": {
   "src": "fs-546677-thunder.ogg",
@@ -239,9 +239,9 @@
    4.6,
    24.0
   ],
-  "seconds": 19.4,
-  "loudness_in": -10.7,
-  "peak_db": -3.4
+  "seconds": 18.5,
+  "loudness_in": -10.4,
+  "peak_db": -3.8
  },
  "thunder_mid_1": {
   "src": "fs-446753-thunder.ogg",
@@ -249,8 +249,8 @@
    0.5,
    40.0
   ],
-  "seconds": 39.5,
-  "loudness_in": -17.1,
+  "seconds": 34.7,
+  "loudness_in": -17.2,
   "peak_db": -1.0
  },
  "thunder_mid_2": {
@@ -259,8 +259,8 @@
    37.5,
    62.0
   ],
-  "seconds": 19.9,
-  "loudness_in": -15.1,
+  "seconds": 17.0,
+  "loudness_in": -15.2,
   "peak_db": -2.7
  },
  "thunder_mid_3": {
@@ -270,7 +270,7 @@
    152.0
   ],
   "seconds": 24.0,
-  "loudness_in": -16.9,
+  "loudness_in": -16.7,
   "peak_db": -1.0
  },
  "thunder_far_1": {
@@ -279,8 +279,8 @@
    1.0,
    23.0
   ],
-  "seconds": 22.0,
-  "loudness_in": -19.9,
+  "seconds": 21.1,
+  "loudness_in": -20.0,
   "peak_db": -1.0
  },
  "thunder_far_2": {
@@ -290,7 +290,7 @@
    30.0
   ],
   "seconds": 28.0,
-  "loudness_in": -21.7,
+  "loudness_in": -22.3,
   "peak_db": -1.0
  },
  "thunder_far_3": {
@@ -300,7 +300,7 @@
    204.0
   ],
   "seconds": 28.0,
-  "loudness_in": -20.8,
+  "loudness_in": -21.2,
   "peak_db": -1.0
  },
  "thunder_far_4": {
@@ -310,7 +310,7 @@
    80.0
   ],
   "seconds": 26.0,
-  "loudness_in": -22.6,
+  "loudness_in": -22.7,
   "peak_db": -1.0
  },
  "thunder_far_5": {
@@ -320,7 +320,7 @@
    94.0
   ],
   "seconds": 25.0,
-  "loudness_in": -32.3,
+  "loudness_in": -32.4,
   "peak_db": -1.0
  },
  "thunder_near_8": {
@@ -329,9 +329,9 @@
    40.7,
    60.0
   ],
-  "seconds": 19.3,
-  "loudness_in": -10.7,
-  "peak_db": -3.0
+  "seconds": 17.3,
+  "loudness_in": -9.9,
+  "peak_db": -3.9
  },
  "rain_leaves": {
   "src": "fs-874301-rain-close-leaves.ogg",

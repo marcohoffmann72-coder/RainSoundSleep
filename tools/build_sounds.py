@@ -141,6 +141,27 @@ def normalise(x, lufs):
     return y, loud, 20 * np.log10(np.abs(y).max())
 
 
+def denoise(x, floor_db=-22.0, over=2.0):
+    """Removes the stationary background (the rain of the storm the thunder was recorded in), so only
+    the thunder plays over the app's own rain. Spectral gate: noise per frequency = its quiet level
+    (20th percentile over time); bins near it are lowered smoothly, never below floor_db."""
+    from scipy import signal as sg
+    nper = 2048
+    out = np.zeros_like(x)
+    floor = 10 ** (floor_db / 20)
+    for ch in range(x.shape[1]):
+        f, t, Z = sg.stft(x[:, ch], SR, nperseg=nper, noverlap=nper * 3 // 4)
+        mag = np.abs(Z)
+        noise = np.percentile(mag, 20, axis=1, keepdims=True) * over
+        g = np.clip(1 - (noise / (mag + 1e-12)) ** 2, 0, 1)
+        g = np.maximum(np.sqrt(g), floor)
+        # smooth in time and frequency against "musical noise"
+        g = sg.convolve2d(g, np.ones((3, 5)) / 15, mode="same", boundary="symm")
+        _, y = sg.istft(Z * g, SR, nperseg=nper, noverlap=nper * 3 // 4)
+        out[:, ch] = y[: len(x)] if len(y) >= len(x) else np.pad(y, (0, len(x) - len(y)))
+    return out
+
+
 def normalise_loudest(x, lufs, win=4.0):
     """Normalise so that the loudest `win` seconds reach `lufs` (peaks capped)."""
     meter = pyln.Meter(SR)
@@ -185,7 +206,7 @@ def main(raw, outdir, only=None):
     for sid, f, a, b in THUNDER:
         if only and sid not in only:
             continue
-        x = decode(os.path.join(raw, f))[int(a * SR):int(b * SR)]
+        x = denoise(decode(os.path.join(raw, f))[int(a * SR):int(b * SR)])
         # drop the inaudible tail (> 36 dB under the loudest 100 ms; rain covers it): saves memory
         db, _ = frame_db(x, SR // 10)
         loud_frames = np.nonzero(db > db.max() - 36)[0]

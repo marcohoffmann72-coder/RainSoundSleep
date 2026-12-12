@@ -60,6 +60,8 @@ class ThunderEngine(
     private var cellEnergy = 0.5f
     private val cellDrift = SlowDrift(rng, 60f, 180f)
     private val recent = ArrayDeque<String>()
+    /** "Donner jetzt" while the clips are still being decoded: retried for a few seconds, never dropped. */
+    private var pendingForced = 0
 
     fun strikeNow() {
         triggerNow = true
@@ -99,7 +101,10 @@ class ThunderEngine(
         if (triggerNow) {
             triggerNow = false
             loadClips()
-            spawn(forced = true)
+            pendingForced = 5 * SAMPLE_RATE
+        }
+        if (pendingForced > 0) {
+            if (spawn(forced = true)) pendingForced = 0 else pendingForced -= n
         } else if (enabled) {
             countdown -= n
             if (countdown <= 0) {
@@ -115,14 +120,19 @@ class ThunderEngine(
         for (v in voices) if (v.active) renderVoice(v, outL, outR, n)
     }
 
-    private fun spawn(forced: Boolean) {
-        val d = (distance + rng.gauss() * 0.18f).coerceIn(0f, 1f)
+    private fun spawn(forced: Boolean): Boolean {
+        // pressed by hand: it should answer at once and be clearly heard, so never from far away
+        val d = if (forced) (minOf(distance, 0.45f) + rng.gauss() * 0.08f).coerceIn(0f, 0.5f)
+        else (distance + rng.gauss() * 0.18f).coerceIn(0f, 1f)
         val kind = chooseKind(d)
-        val pick = choose(kind, forced) ?: return
+        val pick = choose(kind, forced) ?: return false
         val (id, clip, k) = pick
         // light is faster than sound: ~3 s per kilometre. Close strikes crack almost at once.
-        val delay = ((0.1f + d * d * 4.5f + rng.next() * 0.4f) * SAMPLE_RATE).toInt()
-        val v = voices.firstOrNull { !it.active } ?: voices.minByOrNull { it.gain }!!
+        val delay = if (forced) ((0.15f + rng.next() * 0.35f) * SAMPLE_RATE).toInt()
+        else ((0.1f + d * d * 4.5f + rng.next() * 0.4f) * SAMPLE_RATE).toInt()
+        // a free voice, else the one that is furthest into its (quiet) tail
+        val v = voices.firstOrNull { !it.active }
+            ?: voices.maxByOrNull { it.pos / maxOf(1, it.clip?.frames ?: 1) }!!
         v.active = true
         v.clip = clip
         v.pos = 0.0
@@ -146,6 +156,7 @@ class ThunderEngine(
         } * rng.range(0.75f, 1f)
         onStrike?.invoke(strength * level, d)
         rotate(k, id)
+        return true
     }
 
     private fun chooseKind(d: Float): Kind {

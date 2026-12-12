@@ -500,12 +500,13 @@ class Mixer(
             }
             lastStage = stage
         }
-        // rain swells while breathing in and softens while breathing out: ±7 dB, sample-exact
+        // rain swells while breathing in and softens while breathing out: ±4 dB, sample-exact.
+        // (±7 dB together with a strong filter sounded like a whoosh; this stays rain.)
         val level = breathLevel(p, breathT.toFloat())
         val from = breathLevelLast
         for (i in 0 until n) {
             val l = from + (level - from) * (i + 1) / n
-            breathGain[i] = dbToGain((l - 0.5f) * 14f * depth)
+            breathGain[i] = dbToGain((l - 0.5f) * 8f * depth)
         }
         breathLevelLast = level
         return true
@@ -519,17 +520,18 @@ class Mixer(
             return
         }
         breathLpOn = true
+        // gentle: 12 dB/oct, never darker than ~5.5 kHz – the rain only gets a little softer, not muffled
         val lv = breathLevelLast
-        val full = ln(2200f) + (ln(17000f) - ln(2200f)) * lv
+        val full = ln(5500f) + (ln(20000f) - ln(5500f)) * lv
         val cutoff = exp(ln(20000f) + (full - ln(20000f)) * depth)
         if (abs(cutoff - breathCutoffLast) > 1f) {
-            breathLp[0].lowpass(cutoff, 0.6f); breathLp[1].lowpass(cutoff, 0.6f)
-            breathLp[2].lowpass(cutoff, 0.6f); breathLp[3].lowpass(cutoff, 0.6f)
+            breathLp[0].lowpass(cutoff, 0.707f); breathLp[2].lowpass(cutoff, 0.707f)
             breathCutoffLast = cutoff
         }
+        if (cutoff > 19000f) return
         for (i in 0 until n) {
-            outL[i] = breathLp[1].process(breathLp[0].process(outL[i]))
-            outR[i] = breathLp[3].process(breathLp[2].process(outR[i]))
+            outL[i] = breathLp[0].process(outL[i])
+            outR[i] = breathLp[2].process(outR[i])
         }
     }
 
