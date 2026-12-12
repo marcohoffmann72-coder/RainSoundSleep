@@ -330,7 +330,7 @@ private fun BedtimeCard(settings: Settings, nextAlarm: Long?, vm: MainViewModel,
             }
             Spacer(Modifier.height(8.dp))
             Text("Schlafziel: ${hoursText(goal)}")
-            Slider(
+            RainSlider(
                 value = goal.toFloat(), onValueChange = { goal = (it / 30f).roundToInt() * 30 },
                 onValueChangeFinished = { vm.updateSettingsAndReplan { it.copy(sleepGoalMin = goal) } },
                 valueRange = 360f..600f, steps = 7,
@@ -570,7 +570,7 @@ private fun AlarmEditor(initial: Alarm, isNew: Boolean, vm: MainViewModel, onDon
             }
         }
         Text("Wecker-Lautstärke: ${(a.volume * 100).roundToInt()} %", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(top = 8.dp))
-        Slider(value = a.volume, onValueChange = { a = a.copy(volume = it) }, valueRange = 0.1f..1f)
+        RainSlider(value = a.volume, onValueChange = { a = a.copy(volume = it) }, valueRange = 0.1f..1f)
         EditorSwitch("Sonnenaufgang", "Der Bildschirm geht über die Zeit des Lauterwerdens wie ein Sonnenaufgang langsam auf.", a.sunrise) {
             a = a.copy(sunrise = it)
         }

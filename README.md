@@ -27,7 +27,8 @@ Updates lassen sich direkt über die vorhandene Version installieren (fester Sig
 - **Klang-Feinabstimmung**: alle Ebenen auf ≈ −29 LUFS (±0,3 dB) eingemessen; ein Transienten-Zähmer mit
   2 ms Vorausschau dämpft einzelne extrem laute Tropfen und Knackser (Wald, Zelt, Schirm, Nieselregen,
   Kamin) um 6–12 dB, ohne den Grundklang anzutasten – nichts schreckt mehr aus dem Schlaf.
-- **Atem-Übungen**: Szene eines nächtlichen Teichs mit Polarlicht – Lichtkugel mit sich öffnender Blüte,
+- **Atem-Übungen**: Szene eines nächtlichen Teichs mit Polarlicht, Mondsichel samt Lichtpfad auf dem
+  Wasser, Bergen, Nebel, Glühwürmchen, Sternschnuppen, Schilf und Seerosen – Lichtkugel mit sich öffnender Blüte,
   Spiegelung im Wasser, Wellenringe bei jedem Ausatmen, Regentropfen auf dem Wasser, Zyklus-Ring, Countdown.
   Bildgenaue Uhr, gekoppelt an die gemessene Audio-Latenz (auch Bluetooth). Der Regen folgt dem Atem
   sample-genau: ±7 dB und heller/dunkler, dazu eine Klangschale bei jedem Wechsel. Neu: Seufzer-Atmung
@@ -35,6 +36,8 @@ Updates lassen sich direkt über die vorhandene Version installieren (fester Sig
 - **Neue Feldaufnahmen** (Freesound, CC0, volle Bandbreite, 120-s-Ausschnitte): Starkregen, Zelt,
   große Blätter, Wald, Regenschirm, Dachfenster, binaurales Kaminfeuer – ersetzen kurze, teils auf 11 kHz
   beschnittene MP3-Clips. Neue Szenen „Unterm Dachfenster“ und „Grüner Regen“.
+  Dazu zwei helle, klare Aufnahmen – „Blätterregen“ (ganz nah) und „Regen an der Küste“ –, die in den
+  Szenen den synthetischen Regen ersetzen.
 - **Modernes Erscheinungsbild**: Schrift Manrope, Polarlicht-Hintergrund, Karten aus Milchglas.
 - **Klangfarbe**, **Sanft-Modus** (Kompressor gegen Lautstärkespitzen) und **Einschlaf-Kurve**
   (über die Timer-Dauer leiser und dunkler).
@@ -45,8 +48,9 @@ Updates lassen sich direkt über die vorhandene Version installieren (fester Sig
 - **Gewitter zieht vorbei**: das Gewitter nähert sich, zieht über dich hinweg und entfernt sich wieder.
 - **Atem-Vibration**: Ein- und Ausatmen werden auch mit geschlossenen Augen spürbar angekündigt.
 - **Start-Diagnose** unter „Mehr“: misst die Zeit bis zum ersten Ton und zeigt die Audio-Ausgabe.
-- **Gewitter**: 9 echte Donner + synthetisches Grollen, jeder Einschlag neu variiert (Entfernungsfilter,
-  Tonhöhe, Panorama, Landschaftshall), Gewitterzellen, Regen schwillt nach nahem Donner an.
+- **Gewitter**: 16 echte, ungefilterte Donner-Aufnahmen (CC0) in drei Entfernungen – nahe Krachen,
+  schwere Einschläge, fernes Grollen. Kein Umpitchen, kein künstlicher Hall: die Entfernung wählt die
+  passende Aufnahme, dazu nur ein sanfter Luftfilter. Gewitterzellen, Regen schwillt nach nahem Donner an.
   Regler für Lautstärke, Häufigkeit, Entfernung, „Donner jetzt“.
 - **Perspektive** Draußen ↔ Drinnen (dämpft alles außer dem Kamin), **Lebendigkeit** (natürliche Regenwellen).
 - **Schlaf-Timer** (Dauer oder „bis Uhrzeit“) mit einstellbarem Ausblenden; am Ende wird die Wiedergabe gestoppt und die App geschlossen.

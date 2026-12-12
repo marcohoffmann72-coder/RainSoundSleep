@@ -122,7 +122,7 @@ class ScreenshotTest {
         at(0.2)
         val state = PlayerState(isPlaying = true, breathing = true, breathRemainingMs = 240_000, breathTotalMs = 300_000, breathPatternName = "Ruhig")
         content { BreathingScreen(state, false, vm) }
-        for ((name, sec) in listOf("21_atem_ein" to 2.0, "22_atem_voll" to 3.9, "23_atem_aus" to 6.5, "24_atem_leer" to 9.6)) {
+        for ((name, sec) in listOf("21_atem_ein" to 1.5, "22_atem_voll" to 3.2, "23_atem_aus" to 5.8, "24_atem_leer" to 8.8)) {
             step(name) {
                 at(sec)
                 rule.mainClock.advanceTimeBy(2500)

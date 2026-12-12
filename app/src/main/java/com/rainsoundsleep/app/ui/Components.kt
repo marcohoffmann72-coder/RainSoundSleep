@@ -2,6 +2,13 @@ package com.rainsoundsleep.app.ui
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.interaction.collectIsDraggedAsState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.verticalScroll
@@ -226,14 +233,14 @@ fun TimerSheet(
             }
             Spacer(Modifier.height(20.dp))
             Text("Eigene Dauer: ${custom.roundToInt()} min", style = MaterialTheme.typography.titleMedium)
-            Slider(value = custom, onValueChange = { custom = it }, valueRange = 5f..480f)
+            RainSlider(value = custom, onValueChange = { custom = it }, valueRange = 5f..480f)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 TextButton(onClick = { onSelect(0) }) { Text("Timer aus") }
                 TextButton(onClick = { onSelect(custom.roundToInt()) }) { Text("${custom.roundToInt()} min starten") }
             }
             Spacer(Modifier.height(12.dp))
             Text("Bis Uhrzeit: %02d:%02d Uhr".format(untilTime.hour, untilTime.minute), style = MaterialTheme.typography.titleMedium)
-            Slider(value = until, onValueChange = { until = it }, valueRange = 0f..47f, steps = 46)
+            RainSlider(value = until, onValueChange = { until = it }, valueRange = 0f..47f, steps = 46)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                 TextButton(onClick = { onSelectUntil(untilTime.hour, untilTime.minute) }) {
                     Text("Bis %02d:%02d Uhr".format(untilTime.hour, untilTime.minute))
@@ -253,7 +260,7 @@ fun TimerSheet(
                     TextButton(onClick = onCancelWake) { Text("Aus") }
                 }
             }
-            Slider(value = wake, onValueChange = { wake = it }, valueRange = 0f..28f, steps = 27)
+            RainSlider(value = wake, onValueChange = { wake = it }, valueRange = 0f..28f, steps = 27)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                 TextButton(onClick = { onWake(wakeTime.hour, wakeTime.minute) }) {
                     Text("Wecken um %02d:%02d Uhr".format(wakeTime.hour, wakeTime.minute))
@@ -332,4 +339,63 @@ fun PlayingBars(color: Color, modifier: Modifier = Modifier) {
             )
         }
     }
+}
+
+/**
+ * The app's slider: a soft, thick track filled with a gradient and a round, glowing thumb that grows
+ * a little under the finger. Same parameters as Material's slider.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun RainSlider(
+    value: Float,
+    onValueChange: (Float) -> Unit,
+    modifier: Modifier = Modifier,
+    valueRange: ClosedFloatingPointRange<Float> = 0f..1f,
+    steps: Int = 0,
+    onValueChangeFinished: (() -> Unit)? = null,
+    enabled: Boolean = true,
+    accent: Color = Rain.Drop,
+) {
+    val source = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val dragged by source.collectIsDraggedAsState()
+    val pressed by source.collectIsPressedAsState()
+    val grow by androidx.compose.animation.core.animateFloatAsState(if (dragged || pressed) 1.18f else 1f, label = "thumb")
+    val alpha = if (enabled) 1f else 0.4f
+    Slider(
+        value = value,
+        onValueChange = onValueChange,
+        modifier = modifier,
+        enabled = enabled,
+        onValueChangeFinished = onValueChangeFinished,
+        interactionSource = source,
+        steps = steps,
+        valueRange = valueRange,
+        thumb = {
+            androidx.compose.foundation.layout.Box(
+                androidx.compose.ui.Modifier.size(22.dp * grow)
+                    .shadow(8.dp, CircleShape, ambientColor = accent, spotColor = accent)
+                    .clip(CircleShape)
+                    .background(Color.White.copy(alpha = alpha))
+                    .border(3.5.dp, accent.copy(alpha = 0.95f * alpha), CircleShape),
+            )
+        },
+        track = { st ->
+            val span = (st.valueRange.endInclusive - st.valueRange.start).takeIf { it > 0f } ?: 1f
+            val frac = ((st.value - st.valueRange.start) / span).coerceIn(0f, 1f)
+            Canvas(Modifier.fillMaxWidth().height(8.dp)) {
+                val r = androidx.compose.ui.geometry.CornerRadius(size.height / 2)
+                drawRoundRect(Rain.Track, cornerRadius = r)
+                val fw = size.width * frac
+                if (fw > 0.5f) {
+                    drawRoundRect(
+                        androidx.compose.ui.graphics.Brush.horizontalGradient(
+                            listOf(accent.copy(alpha = 0.45f * alpha), accent.copy(alpha = alpha)), startX = 0f, endX = fw,
+                        ),
+                        size = androidx.compose.ui.geometry.Size(maxOf(fw, size.height), size.height), cornerRadius = r,
+                    )
+                }
+            }
+        },
+    )
 }

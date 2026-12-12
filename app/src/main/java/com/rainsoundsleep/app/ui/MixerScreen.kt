@@ -1,6 +1,9 @@
 package com.rainsoundsleep.app.ui
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -28,7 +31,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -103,7 +105,7 @@ fun MixerScreen(player: PlayerState, masterVolume: Float, vm: MainViewModel) {
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
                             Text("Donner", style = MaterialTheme.typography.titleMedium)
-                            Text("9 echte Donner + Synthese, jedes Mal neu variiert", style = MaterialTheme.typography.bodyMedium, color = Rain.TextDim)
+                            Text("16 echte Aufnahmen – vom nahen Krachen bis zum fernen Grollen", style = MaterialTheme.typography.bodyMedium, color = Rain.TextDim)
                         }
                         Switch(checked = mix.thunderOn, onCheckedChange = { on -> edit { it.copy(thunderOn = on) } })
                     }
@@ -199,26 +201,50 @@ private fun distanceLabel(d: Float) = when {
 @Composable
 private fun LayerRow(def: LayerDef, volume: Float, onChange: (Float) -> Unit) {
     val on = volume > 0.001f
+    val src = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     Surface(
-        shape = CardShape, color = if (on) Color(0xFF14223D) else Rain.Card,
+        shape = CardShape, color = Rain.Card,
         border = BorderStroke(1.dp, if (on) Rain.Drop.copy(alpha = 0.45f) else Rain.Line),
-        modifier = Modifier.padding(bottom = 8.dp),
+        modifier = Modifier.padding(bottom = 8.dp).pressScale(src, 0.98f),
     ) {
-        Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp)) {
+        Column(
+            Modifier.fillMaxWidth()
+                .background(
+                    if (on) Brush.horizontalGradient(listOf(Rain.Drop.copy(alpha = 0.16f), Rain.Drop.copy(alpha = 0.03f)))
+                    else Brush.horizontalGradient(listOf(Color.Transparent, Color.Transparent))
+                )
+                // the whole card switches a sound on or off; the slider appears only when it plays
+                .clickable(interactionSource = src, indication = null) { onChange(if (on) 0f else 0.6f) }
+                .padding(start = 14.dp, end = 16.dp, top = 12.dp, bottom = if (on) 2.dp else 12.dp),
+        ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(layerIcon(def.id), null, tint = if (on) Rain.DropSoft else Rain.TextDim, modifier = Modifier.size(22.dp))
+                Box(
+                    Modifier.size(38.dp).clip(CircleShape)
+                        .background(if (on) Rain.Drop.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.05f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(layerIcon(def.id), null, tint = if (on) Rain.DropSoft else Rain.TextDim, modifier = Modifier.size(20.dp))
+                }
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text(def.name, style = MaterialTheme.typography.titleMedium)
-                    Text(def.description, style = MaterialTheme.typography.bodyMedium, color = Rain.TextDim, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        def.description, style = MaterialTheme.typography.bodyMedium, color = Rain.TextDim,
+                        maxLines = if (on) 2 else 1, overflow = TextOverflow.Ellipsis,
+                    )
                 }
                 Spacer(Modifier.width(8.dp))
+                if (on) {
+                    Text(
+                        "${(volume * 100).roundToInt()}", style = MaterialTheme.typography.labelLarge, color = Rain.DropSoft,
+                        modifier = Modifier.padding(end = 10.dp),
+                    )
+                }
                 Switch(checked = on, onCheckedChange = { onChange(if (it) 0.6f else 0f) })
             }
-            Slider(
-                value = volume, onValueChange = onChange,
-                colors = SliderDefaults.colors(inactiveTrackColor = Rain.Track),
-            )
+            AnimatedVisibility(visible = on) {
+                RainSlider(value = volume, onValueChange = onChange, modifier = Modifier.padding(start = 50.dp))
+            }
         }
     }
 }
@@ -242,6 +268,6 @@ fun LabeledSlider(label: String, value: Float, valueText: String, onChange: (Flo
             Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
             Text(valueText, style = MaterialTheme.typography.bodyMedium, color = Rain.TextDim)
         }
-        Slider(value = value, onValueChange = onChange, colors = SliderDefaults.colors(inactiveTrackColor = Rain.Track))
+        RainSlider(value = value, onValueChange = onChange)
     }
 }

@@ -18,7 +18,6 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -255,7 +254,7 @@ private fun SoundSlider(
             Text(title, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
             Text(format(local), style = MaterialTheme.typography.bodyMedium, color = Rain.TextDim)
         }
-        Slider(
+        RainSlider(
             value = local,
             onValueChange = {
                 // snap, so the presets can be matched exactly again
@@ -264,7 +263,6 @@ private fun SoundSlider(
             },
             valueRange = range,
             onValueChangeFinished = { save(local) },
-            colors = SliderDefaults.colors(inactiveTrackColor = Rain.Track),
         )
     }
 }
@@ -302,10 +300,9 @@ private fun SecondsSlider(
             Text(title, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
             Text(format(local.roundToInt()), style = MaterialTheme.typography.bodyMedium, color = Rain.TextDim)
         }
-        Slider(
+        RainSlider(
             value = local, onValueChange = { local = it }, valueRange = range,
             onValueChangeFinished = { onChange(local.roundToInt()) },
-            colors = SliderDefaults.colors(inactiveTrackColor = Rain.Track),
         )
     }
 }

@@ -543,7 +543,7 @@ private val phaseColors = arrayOf(
 
 /** Text over the bright orb: a soft dark glow keeps it readable on any colour. */
 private val orbText = androidx.compose.ui.text.TextStyle(
-    shadow = androidx.compose.ui.graphics.Shadow(Color(0x99061224), Offset(0f, 1f), 14f),
+    shadow = androidx.compose.ui.graphics.Shadow(Color(0xE0061224), Offset(0f, 2f), 22f),
 )
 
 private fun easeSine(x: Float) = (0.5f - 0.5f * cos(PI * x.coerceIn(0f, 1f))).toFloat()
@@ -625,9 +625,12 @@ private class BreathAnim {
     val rp = FloatArray(reeds) { Random.nextFloat() * 6.28f }
     val reed = androidx.compose.ui.graphics.Path()
     val pads = 5
-    val px = floatArrayOf(0.10f, 0.27f, 0.70f, 0.88f, 0.58f)
-    val pd = floatArrayOf(0.62f, 0.86f, 0.74f, 0.50f, 0.95f)
-    val psz = floatArrayOf(0.9f, 1.2f, 1.0f, 0.75f, 1.35f)
+    val px = floatArrayOf(0.10f, 0.25f, 0.80f, 0.91f, 0.67f)
+    val pd = floatArrayOf(0.55f, 0.76f, 0.68f, 0.40f, 0.84f)
+    val psz = floatArrayOf(0.85f, 1.1f, 1.0f, 0.7f, 1.2f)
+    // the moon's path: every dash has its own length, offset and shimmer
+    val mj = FloatArray(40) { Random.nextFloat() }
+    val mk = FloatArray(40) { Random.nextFloat() * 6.28f }
     val pn = FloatArray(pads) { Random.nextFloat() * 360f }
 
     // ripples: start time, or far in the past when unused
@@ -919,16 +922,18 @@ fun BreathingScreen(player: PlayerState, haptics: Boolean, vm: MainViewModel) {
                 ),
                 topLeft = Offset(0f, hz), size = Size(w, h - hz),
             )
-            // the moon's path on the water: short trembling dashes, wider towards you
-            for (k in 0 until 26) {
-                val f = k / 25f
-                val y = hz + 3.dp.toPx() + f * f * (h - hz) * 0.9f
-                val half = (3f + 26f * f) * 1.dp.toPx() * (0.6f + 0.4f * kotlin.math.sin(a.time * 1.3f + k * 1.9f))
-                val off = kotlin.math.sin(a.time * 0.9f + k * 0.7f) * 6.dp.toPx() * f
+            // the moon's path on the water: many small, irregular glints that come and go
+            for (k in 0 until 40) {
+                val f = k / 39f
+                val y = hz + 2.dp.toPx() + f * f * (h - hz) * 0.85f
+                val spread = (4f + 30f * f) * 1.dp.toPx()
+                val x = moonC.x + (a.mj[k] - 0.5f) * spread * 1.6f + kotlin.math.sin(a.time * 0.7f + a.mk[k]) * spread * 0.25f
+                val half = (2f + 12f * f) * 1.dp.toPx() * (0.4f + 0.6f * a.mj[(k * 7) % 40])
+                val sh = (0.5f + 0.5f * kotlin.math.sin(a.time * (1.1f + a.mj[k]) + a.mk[k])).let { it * it }
                 drawLine(
-                    Color(0xFFEFF3FF).copy(alpha = 0.22f * (1f - f * 0.7f)),
-                    Offset(moonC.x - half + off, y), Offset(moonC.x + half + off, y),
-                    strokeWidth = (0.8f + 1.4f * f).dp.toPx(), cap = StrokeCap.Round, blendMode = BlendMode.Plus,
+                    Color(0xFFEFF3FF).copy(alpha = 0.20f * sh * (1f - f * 0.6f)),
+                    Offset(x - half, y), Offset(x + half, y),
+                    strokeWidth = (0.7f + 1.2f * f).dp.toPx(), cap = StrokeCap.Round, blendMode = BlendMode.Plus,
                 )
             }
             // mist drifting along the horizon
@@ -943,15 +948,34 @@ fun BreathingScreen(player: PlayerState, haptics: Boolean, vm: MainViewModel) {
                     )
                 }
             }
-            // water lilies, bobbing a little
+            // water lilies, bobbing a little; a lotus on one of them glows with the breath
             for (i in 0 until a.pads) {
                 val depth = a.pd[i]
                 val y = hz + depth * (h - hz) + kotlin.math.sin(a.time * 0.7f + i * 1.3f) * 1.5f
-                val pw = (16f + 30f * depth) * a.psz[i] * 1.dp.toPx()
+                val pw = (14f + 26f * depth) * a.psz[i] * 1.dp.toPx()
                 val tl = Offset(a.px[i] * w - pw, y - pw * 0.3f)
                 val sz = Size(pw * 2f, pw * 0.6f)
-                drawArc(Color(0xFF0B1C1E), a.pn[i] + 18f, 324f, true, topLeft = tl, size = sz)
-                drawArc(tint.copy(alpha = 0.14f), a.pn[i] + 18f, 324f, true, topLeft = tl, size = sz, style = Stroke(width = 0.8.dp.toPx()))
+                drawArc(
+                    Brush.verticalGradient(listOf(Color(0xFF173A38), Color(0xFF0B1F22)), startY = tl.y, endY = tl.y + sz.height),
+                    a.pn[i] + 18f, 324f, true, topLeft = tl, size = sz, alpha = 0.92f,
+                )
+                drawArc(Color(0xFF6FD3B8).copy(alpha = 0.16f), a.pn[i] + 18f, 324f, true, topLeft = tl, size = sz, style = Stroke(width = 0.8.dp.toPx()))
+                if (i == 1) {
+                    val lc = Offset(a.px[i] * w + pw * 0.15f, y - pw * 0.12f)
+                    val lr = pw * 0.30f
+                    drawCircle(
+                        Brush.radialGradient(listOf(Color(0xFFFFB8D6).copy(alpha = 0.22f + 0.30f * open), Color.Transparent), lc, lr * 3.5f),
+                        lr * 3.5f, lc, blendMode = BlendMode.Plus,
+                    )
+                    for (pi in 0 until 5) {
+                        val th = (-PI / 2 + (pi - 2) * 0.42).toFloat()
+                        val tip = Offset(lc.x + cos(th) * lr * 1.25f, lc.y + kotlin.math.sin(th) * lr * 1.25f)
+                        drawLine(
+                            Color(0xFFFFD3E6).copy(alpha = 0.55f + 0.35f * open), lc, tip,
+                            strokeWidth = lr * 0.55f, cap = StrokeCap.Round,
+                        )
+                    }
+                }
             }
             // aura
             drawCircle(

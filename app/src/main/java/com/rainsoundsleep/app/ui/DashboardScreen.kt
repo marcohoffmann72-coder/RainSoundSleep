@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -330,12 +331,18 @@ private fun Hero(
 
 @Composable
 private fun RoundAction(icon: ImageVector, label: String, onClick: () -> Unit) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(84.dp)) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(96.dp)) {
         Box(
-            Modifier.size(48.dp).clip(CircleShape).background(Color(0x33FFFFFF)).clickable(onClick = onClick),
+            Modifier.size(50.dp).clip(CircleShape)
+                .background(Brush.verticalGradient(listOf(Color(0x40FFFFFF), Color(0x1AFFFFFF))))
+                .border(1.dp, Color(0x33FFFFFF), CircleShape)
+                .clickable(onClick = onClick),
             contentAlignment = Alignment.Center,
         ) { Icon(icon, label, tint = Color.White) }
-        Text(label, style = MaterialTheme.typography.bodyMedium, color = Rain.TextDim, modifier = Modifier.padding(top = 4.dp))
+        Text(
+            label, style = MaterialTheme.typography.labelLarge, color = Rain.TextDim, maxLines = 1, softWrap = false,
+            modifier = Modifier.padding(top = 6.dp),
+        )
     }
 }
 
@@ -404,17 +411,27 @@ private fun describe(mix: Mix): String {
 
 @Composable
 private fun QuickTimers(player: PlayerState, vm: MainViewModel, modifier: Modifier) {
+    // one glass bar with four segments; the chosen one lights up
     Row(
-        modifier.fillMaxWidth().padding(top = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier.fillMaxWidth().padding(top = 4.dp).height(46.dp).clip(RoundedCornerShape(23.dp))
+            .background(Rain.Glass).border(1.dp, Rain.GlassLine, RoundedCornerShape(23.dp)).padding(4.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
+        Icon(Icons.Rounded.Timer, null, tint = Rain.TextDim, modifier = Modifier.padding(start = 10.dp, end = 6.dp).size(18.dp))
         listOf(15, 30, 60, 90).forEach { m ->
             val selected = player.timerTotalMs == m * 60_000L
-            FilterChip(
-                selected = selected, onClick = { vm.setTimer(if (selected) 0 else m) },
-                label = { Text(if (m < 60) "$m min" else if (m == 60) "1 h" else "1,5 h") },
-                colors = chipColors(), modifier = Modifier.weight(1f),
-            )
+            val bg by animateColorAsState(if (selected) Rain.Drop else Color.Transparent, label = "seg")
+            Box(
+                Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(19.dp)).background(bg)
+                    .clickable { vm.setTimer(if (selected) 0 else m) },
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    if (m < 60) "$m min" else if (m == 60) "1 h" else "1,5 h",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = if (selected) Color(0xFF04122B) else Rain.Text,
+                )
+            }
         }
     }
 }

@@ -665,7 +665,7 @@ private fun MinutesRow(label: String, value: Int, min: Int, max: Int, onChange: 
             Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
             Text(if (value >= max) "$max+ min" else "$value min", style = MaterialTheme.typography.titleMedium, color = Rain.DropSoft)
         }
-        Slider(
+        RainSlider(
             value = value.toFloat(), onValueChange = { onChange(((it / 5f).roundToInt() * 5).coerceIn(min, max)) },
             valueRange = min.toFloat()..max.toFloat(),
         )
