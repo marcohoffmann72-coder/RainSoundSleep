@@ -398,3 +398,68 @@ class UserSound {
         }
     }
 }
+
+/**
+ * A small, soft room (feedback delay network, 8 lines, Householder mixing). It gives the layers a
+ * common space and depth, like rain heard from a sheltered porch – never a "hall" effect: short
+ * decay (~1.3 s), no low end (no boom), damped highs (no hiss tail).
+ */
+class RoomVerb {
+    @Volatile var amount = 0f
+
+    private val lens = intArrayOf(1427, 1777, 2063, 2333, 2647, 2903, 3221, 3517)
+    private val lines = Array(8) { FloatArray(lens[it]) }
+    private val pos = IntArray(8)
+    private val damp = FloatArray(8)
+    private val fb = FloatArray(8)
+    private val pre = 576 // 12 ms pre-delay
+    private val preL = FloatArray(pre)
+    private val preR = FloatArray(pre)
+    private var preIdx = 0
+    private val inHp = Array(2) { Biquad().apply { highpass(220f, 0.7f) } }
+    private val inLp = Array(2) { Biquad().apply { lowpass(6500f, 0.7f) } }
+    private val dampCoef = 0.38f // one-pole low-pass in the loop
+    private val smooth = Smoother(0.5f, 0f)
+    private val v = FloatArray(8)
+
+    init {
+        val t60 = 1.3f
+        for (i in 0 until 8) fb[i] = Math.pow(10.0, -3.0 * lens[i] / (t60 * SAMPLE_RATE)).toFloat()
+    }
+
+    /** Adds the room to l/r in place. */
+    fun process(l: FloatArray, r: FloatArray, n: Int) {
+        smooth.target = amount.coerceIn(0f, 1f)
+        if (smooth.target < 0.001f && smooth.value < 0.001f) return
+        for (i in 0 until n) {
+            val wet = smooth.next() * 0.3f
+            // pre-delay, band-limited send
+            val sl = preL[preIdx]
+            val sr = preR[preIdx]
+            preL[preIdx] = inLp[0].process(inHp[0].process(l[i]))
+            preR[preIdx] = inLp[1].process(inHp[1].process(r[i]))
+            preIdx = if (preIdx + 1 == pre) 0 else preIdx + 1
+            var sum = 0f
+            for (k in 0 until 8) {
+                v[k] = lines[k][pos[k]]
+                sum += v[k]
+            }
+            val h = sum * 0.25f // Householder: x - 2/N * sum
+            var outL = 0f
+            var outR = 0f
+            for (k in 0 until 8) {
+                val x = v[k]
+                val signed = if ((k and 2) == 0) x else -x
+                if ((k and 1) == 0) outL += signed else outR += signed
+                var y = (x - h) * fb[k]
+                damp[k] += (y - damp[k]) * (1f - dampCoef)
+                y = damp[k]
+                y += if ((k and 1) == 0) sl else sr
+                lines[k][pos[k]] = y
+                pos[k] = if (pos[k] + 1 == lens[k]) 0 else pos[k] + 1
+            }
+            l[i] += outL * 0.93f * wet
+            r[i] += outR * 0.93f * wet
+        }
+    }
+}

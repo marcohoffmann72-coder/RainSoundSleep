@@ -34,6 +34,9 @@ class Mixer(
     @Volatile var nightComp = false
     /** The listener's own sound settings (bass, treble, width, headphones, phone speaker). */
     val userSound = UserSound()
+    val room = RoomVerb()
+    /** "Räumlich": second, mirrored voice for every recording (0…1). */
+    @Volatile var spread = 0f
 
     /** Lightning callback (audio thread!): strength 0..1, distance 0..1. */
     @Volatile var onLightning: ((Float, Float) -> Unit)? = null
@@ -53,6 +56,12 @@ class Mixer(
     fun restartBreath() {
         breathT = 0.0
     }
+
+    /** Position in the breathing cycle (s) and when it was rendered (System.nanoTime), for a smooth UI clock. */
+    class BreathStamp(val cycleSec: Double, val atNanos: Long, val pattern: FloatArray)
+
+    @Volatile var breathStamp: BreathStamp? = null
+        private set
 
     val thunder = ThunderEngine(rng) { id -> pcmIfReady(id) ?: run { requestPcm(id) {}; null } }
 
@@ -255,6 +264,7 @@ class Mixer(
                 continue
             }
             layer.silentFrames = 0
+            layer.texture?.spread = spread
             if (snapLayers) layer.gain.snap(target)
             for (i in 0 until n) gains[i] = layer.gain.next()
             val dstL = if (layer.def.inside) inL else outL
@@ -321,6 +331,7 @@ class Mixer(
         }
         java.util.Arrays.fill(inL, 0, n, 0f)
         java.util.Arrays.fill(inR, 0, n, 0f)
+        room.process(outL, outR, n)
         userSound.process(outL, outR, n)
 
         masterSmooth.target = master.coerceIn(0f, 1f) * duck * dbToGain(-9f * windDown.coerceIn(0f, 1f))
@@ -337,7 +348,7 @@ class Mixer(
                 }
             }
             val m = masterSmooth.next()
-            val g = fadeGain * m
+            val g = fadeGain * m * OUTPUT_GAIN
             var l = (outL[i] + inL[i]) * g
             var r = (outR[i] + inR[i]) * g
 
@@ -424,6 +435,7 @@ class Mixer(
         val p = breathPattern
         val total = p.sum().coerceAtLeast(1f)
         breathT = (breathT + n.toDouble() / SAMPLE_RATE) % total
+        breathStamp = BreathStamp(breathT, System.nanoTime(), p)
         var t = breathT.toFloat()
         var stage = 0
         while (stage < 3 && t >= p[stage]) {
@@ -444,8 +456,9 @@ class Mixer(
 
     companion object {
         private const val LIMIT = 0.89f
+        /** +4 dB: the spiky recordings are tamed now, so there is room for a fuller level. */
+        private val OUTPUT_GAIN = dbToGain(4f)
         private const val UNLOAD_AFTER = 60 * SAMPLE_RATE
-        /** Measured crest factor > 30 dB (single drops or crackles far above the rain's level). */
         /** Layer → allowed crest above the median level (dB). The fire keeps more of its crackle. */
         private val TAMED = mapOf(
             "rain_forest" to 22f, "rain_tent" to 22f, "rain_umbrella" to 22f, "rain_soft" to 22f,

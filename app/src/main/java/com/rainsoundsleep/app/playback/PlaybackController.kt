@@ -305,6 +305,9 @@ class PlaybackController(
     /** Stage 0 inhale, 1 hold, 2 exhale, 3 hold and progress within it; read by the UI every frame. */
     fun breathPhase(): Pair<Int, Float> = engine.mixer.breathStage to engine.mixer.breathProgress
 
+    /** Rendering runs ahead of what is heard by about the output buffer (~250 ms) plus the device latency. */
+    fun breathClock(): Pair<com.rainsoundsleep.app.audio.Mixer.BreathStamp?, Double> = engine.mixer.breathStamp to 0.28
+
     fun strikeThunder() {
         if (!_state.value.isPlaying) return
         engine.mixer.thunder.strikeNow()
@@ -319,6 +322,9 @@ class PlaybackController(
         u.crossfeed = s.crossfeed
         u.speaker = s.speakerMode
         engine.mixer.nightComp = s.nightComp
+        // a phone speaker is mono: the wide voice would partly cancel there
+        engine.mixer.spread = if (s.speakerMode) minOf(s.soundSpread, 0.3f) else s.soundSpread
+        engine.mixer.room.amount = s.soundRoom
     }
 
     private var volumeJob: Job? = null

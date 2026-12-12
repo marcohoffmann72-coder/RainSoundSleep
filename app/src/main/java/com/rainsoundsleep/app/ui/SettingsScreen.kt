@@ -200,6 +200,20 @@ private fun SoundCard(settings: Settings, vm: MainViewModel) {
         step = 0.05f,
         preview = { v -> vm.previewSound { it.copy(soundWidth = v) } },
         save = { v -> vm.updateSettings { it.copy(soundWidth = v) } })
+    SoundSlider("Räumlichkeit", settings.soundSpread, 0f..1f, { pctText(it, "aus") }, step = 0.05f,
+        preview = { v -> vm.previewSound { it.copy(soundSpread = v) } },
+        save = { v -> vm.updateSettings { it.copy(soundSpread = v) } })
+    Text(
+        "Eine zweite, unabhängige Regen-Stimme von der anderen Seite: dichter und rundherum statt aus zwei Lautsprechern.",
+        style = MaterialTheme.typography.bodySmall, color = Rain.TextDim, modifier = Modifier.padding(bottom = 6.dp),
+    )
+    SoundSlider("Raumtiefe", settings.soundRoom, 0f..1f, { pctText(it, "trocken") }, step = 0.05f,
+        preview = { v -> vm.previewSound { it.copy(soundRoom = v) } },
+        save = { v -> vm.updateSettings { it.copy(soundRoom = v) } })
+    Text(
+        "Ein weicher, kurzer Raum verbindet alle Klänge – wie Regen, gehört von einer geschützten Veranda.",
+        style = MaterialTheme.typography.bodySmall, color = Rain.TextDim, modifier = Modifier.padding(bottom = 6.dp),
+    )
     SwitchRow("Kopfhörer-Raumklang", "Ein wenig von jeder Seite erreicht leise das andere Ohr – wie bei Lautsprechern im Zimmer. Der Regen klingt natürlicher und nicht mehr „im Kopf“.", settings.crossfeed) { v ->
         vm.previewSound { it.copy(crossfeed = v) }; vm.updateSettings { it.copy(crossfeed = v) }
     }
@@ -210,6 +224,8 @@ private fun SoundCard(settings: Settings, vm: MainViewModel) {
         vm.previewSound { it.copy(nightComp = v) }; vm.updateSettings { it.copy(nightComp = v) }
     }
 }
+
+private fun pctText(v: Float, zero: String) = if (v < 0.025f) zero else "${(v * 100).roundToInt()} %"
 
 private fun dbText(v: Float): String {
     val r = (v * 2f).roundToInt() / 2f

@@ -106,6 +106,10 @@ data class Settings(
     val crossfeed: Boolean = false,
     val speakerMode: Boolean = false,
     val nightComp: Boolean = false,
+    /** second, wider voice for every recording: rain all around (0…1) */
+    val soundSpread: Float = 0.7f,
+    /** soft shared room (0…1) */
+    val soundRoom: Float = 0.4f,
 ) {
     fun toJson(): String = JSONObject().apply {
         put("fadeInSec", fadeInSec); put("fadeOutSec", fadeOutSec); put("defaultTimerMin", defaultTimerMin)
@@ -115,6 +119,7 @@ data class Settings(
         put("bedtimeReminder", bedtimeReminder); put("sleepGoalMin", sleepGoalMin)
         put("soundBass", soundBass.toDouble()); put("soundTreble", soundTreble.toDouble()); put("soundWidth", soundWidth.toDouble())
         put("crossfeed", crossfeed); put("speakerMode", speakerMode); put("nightComp", nightComp)
+        put("soundSpread", soundSpread.toDouble()); put("soundRoom", soundRoom.toDouble())
     }.toString()
 
     companion object {
@@ -143,6 +148,8 @@ data class Settings(
                     crossfeed = o.optBoolean("crossfeed", false),
                     speakerMode = o.optBoolean("speakerMode", false),
                     nightComp = o.optBoolean("nightComp", false),
+                    soundSpread = o.optDouble("soundSpread", 0.7).toFloat().coerceIn(0f, 1f),
+                    soundRoom = o.optDouble("soundRoom", 0.4).toFloat().coerceIn(0f, 1f),
                 )
             } catch (_: Exception) {
                 Settings()
