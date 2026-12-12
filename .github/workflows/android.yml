@@ -37,11 +37,6 @@ jobs:
       - name: Rename APK
         run: cp app/build/outputs/apk/release/app-release.apk RainSoundSleep.apk
 
-      - uses: actions/upload-artifact@v4
-        with:
-          name: RainSoundSleep-apk
-          path: RainSoundSleep.apk
-
       - name: Publish as GitHub release (download straight to the phone)
         env:
           GH_TOKEN: ${{ github.token }}
