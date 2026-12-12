@@ -96,5 +96,24 @@ object Presets {
         volumes = mapOf("rain_roof" to 0.6f, "synth_rain" to 0.35f), liveliness = 0f, warmth = 0.2f, gentle = true,
     )
 
+    /** The sounds offered for the breathing exercise (index = Settings.breathSound; 3 = the listener's own mix). */
+    val breathSounds = listOf(
+        Mix(
+            id = "preset_atem_pad", name = "Klangteppich", icon = "breath",
+            description = "Ein warmer Akkord, der mit dir atmet",
+            volumes = mapOf("synth_pad" to 0.7f), liveliness = 0f,
+        ),
+        Mix(
+            id = "preset_atem_sea", name = "Meer", icon = "breath",
+            description = "Wellen, die mit dir atmen",
+            volumes = mapOf("waves" to 0.6f), liveliness = 0f,
+        ),
+        Mix(
+            id = "preset_atem_rain", name = "Leiser Regen", icon = "breath",
+            description = "Gleichmäßiger, ruhiger Regen",
+            volumes = mapOf("rain_heavy" to 0.6f), liveliness = 0f,
+        ),
+    )
+
     val default = all.first()
 }

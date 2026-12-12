@@ -104,7 +104,7 @@ fun SettingsScreen(settings: Settings, vm: MainViewModel, onCredits: () -> Unit,
         item {
             SectionTitle("Ruhe")
             Card {
-                SwitchRow("Klangschale beim Atem-Wechsel", "Ein sanfter Ton markiert den Wechsel: höher zum Einatmen, tiefer zum Ausatmen. Zusätzlich wird der Regen beim Einatmen lauter und heller, beim Ausatmen leiser und dunkler.", settings.breathCue) { v ->
+                SwitchRow("Klangschale beim Atem-Wechsel", "Ein sanfter Ton markiert den Wechsel: höher zum Einatmen, tiefer zum Ausatmen. Zusätzlich wird der Klang beim Einatmen lauter und heller, beim Ausatmen leiser und dunkler.", settings.breathCue) { v ->
                     vm.previewSound { it.copy(breathCue = v) }; vm.updateSettings { it.copy(breathCue = v) }
                 }
                 SwitchRow("Atem-Vibration", "Beim Atem-Regen kündigt ein sanftes Vibrieren Ein- und Ausatmen an – so geht es auch mit geschlossenen Augen.", settings.breathHaptics) { v ->

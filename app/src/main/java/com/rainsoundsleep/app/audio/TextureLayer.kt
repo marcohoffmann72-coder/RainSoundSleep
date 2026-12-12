@@ -6,7 +6,8 @@ import kotlin.math.sin
 
 /**
  * Plays a recording as an endless texture that never repeats audibly:
- * long random "grains" (6–14 s) of the recording are joined with equal-power crossfades (up to 2.5 s).
+ * long random passages (25–55 s) of the recording are joined with equal-power crossfades (up to 3 s).
+ * Long passages keep the natural flow of the rain; short ones (we had 6–14 s) made it sound shuffled.
  * For noise-like sounds such as rain this is seamless, and there is no loop point to notice.
  * Works while the recording is still being decoded (only uses what is available so far).
  *
@@ -35,12 +36,12 @@ class TextureLayer(private val rng: Rng) {
         bStarted = false
     }
 
-    private fun xfadeFor(avail: Int) = minOf((2.5f * SAMPLE_RATE).toInt(), avail / 6).coerceAtLeast(256)
+    private fun xfadeFor(avail: Int) = minOf((3f * SAMPLE_RATE).toInt(), avail / 8).coerceAtLeast(256)
 
     private fun grainLen(avail: Int): Int {
         val xf = xfadeFor(avail)
-        val maxLen = minOf((14f * SAMPLE_RATE).toInt(), avail / 2)
-        val minLen = minOf((6f * SAMPLE_RATE).toInt(), maxLen * 2 / 3)
+        val maxLen = minOf((55f * SAMPLE_RATE).toInt(), avail / 2)
+        val minLen = minOf((25f * SAMPLE_RATE).toInt(), maxLen * 2 / 3)
         return (minLen + rng.next() * (maxLen - minLen)).toInt().coerceAtLeast(xf * 2 + 1).coerceAtMost(avail - 1)
     }
 

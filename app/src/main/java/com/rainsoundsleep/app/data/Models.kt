@@ -112,6 +112,8 @@ data class Settings(
     val soundRoom: Float = 0f,
     /** soft singing-bowl tone at each turn of the breath */
     val breathCue: Boolean = true,
+    /** what plays during a breathing exercise: 0 sound carpet, 1 sea, 2 soft rain, 3 my current mix */
+    val breathSound: Int = 0,
 ) {
     fun toJson(): String = JSONObject().apply {
         put("fadeInSec", fadeInSec); put("fadeOutSec", fadeOutSec); put("defaultTimerMin", defaultTimerMin)
@@ -122,6 +124,7 @@ data class Settings(
         put("soundBass", soundBass.toDouble()); put("soundTreble", soundTreble.toDouble()); put("soundWidth", soundWidth.toDouble())
         put("crossfeed", crossfeed); put("speakerMode", speakerMode); put("nightComp", nightComp)
         put("soundSpread", soundSpread.toDouble()); put("soundRoom", soundRoom.toDouble()); put("breathCue", breathCue)
+        put("breathSound", breathSound)
         put("soundRev", 2)
     }.toString()
 
@@ -155,6 +158,7 @@ data class Settings(
                     soundSpread = if (o.optInt("soundRev", 1) < 2) 0f else o.optDouble("soundSpread", 0.0).toFloat().coerceIn(0f, 1f),
                     soundRoom = if (o.optInt("soundRev", 1) < 2) 0f else o.optDouble("soundRoom", 0.0).toFloat().coerceIn(0f, 1f),
                     breathCue = o.optBoolean("breathCue", true),
+                    breathSound = o.optInt("breathSound", 0).coerceIn(0, 3),
                 )
             } catch (_: Exception) {
                 Settings()

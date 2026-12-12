@@ -60,6 +60,12 @@ class ThunderEngine(
     private var cellEnergy = 0.5f
     private val cellDrift = SlowDrift(rng, 60f, 180f)
     private val recent = ArrayDeque<String>()
+    /** Seconds between rendering and hearing (set by the audio engine); the flash waits for it. */
+    @Volatile var outputLatencySec = 0.3f
+    private var flashIn = -1
+    private var flashStrength = 0f
+    private var flashD = 0f
+
     /** "Donner jetzt" while the clips are still being decoded: retried for a few seconds, never dropped. */
     private var pendingForced = 0
 
@@ -117,6 +123,10 @@ class ThunderEngine(
                 countdown = (wait * SAMPLE_RATE).toInt()
             }
         }
+        if (flashIn >= 0) {
+            flashIn -= n
+            if (flashIn < 0) onStrike?.invoke(flashStrength, flashD)
+        }
         for (v in voices) if (v.active) renderVoice(v, outL, outR, n)
     }
 
@@ -128,7 +138,7 @@ class ThunderEngine(
         val pick = choose(kind, forced) ?: return false
         val (id, clip, k) = pick
         // light is faster than sound: ~3 s per kilometre. Close strikes crack almost at once.
-        val delay = if (forced) ((0.15f + rng.next() * 0.35f) * SAMPLE_RATE).toInt()
+        val delay = if (forced) 0
         else ((0.1f + d * d * 4.5f + rng.next() * 0.4f) * SAMPLE_RATE).toInt()
         // a free voice, else the one that is furthest into its (quiet) tail
         val v = voices.firstOrNull { !it.active }
@@ -154,7 +164,11 @@ class ThunderEngine(
         val strength = when (k) {
             Kind.NEAR -> 1f; Kind.MID -> 0.7f; Kind.FAR -> 0.4f
         } * rng.range(0.75f, 1f)
-        onStrike?.invoke(strength * level, d)
+        // the flash is shown when this moment is actually heard (output buffer), so a strike by hand
+        // flashes and cracks together; a distant one still rolls in after the flash
+        flashStrength = strength * level
+        flashD = d
+        flashIn = (outputLatencySec.coerceIn(0f, 1.5f) * SAMPLE_RATE).toInt()
         rotate(k, id)
         return true
     }

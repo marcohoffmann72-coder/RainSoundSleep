@@ -296,8 +296,13 @@ class PlaybackController(
         val m = engine.mixer
         val mix = _state.value.mix
         // a storm is not a good companion for a breathing exercise
-        if (mix.thunderOn || mix.activeLayerCount == 0) play(Presets.breath)
-        else if (!_state.value.isPlaying) play()
+        val chosen = Presets.breathSounds.getOrNull(settings.breathSound)
+        when {
+            chosen != null -> if (_state.value.mix.id != chosen.id || !_state.value.isPlaying) play(chosen)
+            // "my mix" – but a storm is not a good companion for a breathing exercise
+            mix.thunderOn || mix.activeLayerCount == 0 -> play(Presets.breath)
+            !_state.value.isPlaying -> play()
+        }
         m.breathPattern = pattern.seconds.copyOf()
         m.breathDouble = pattern.doubleInhale
         m.restartBreath()

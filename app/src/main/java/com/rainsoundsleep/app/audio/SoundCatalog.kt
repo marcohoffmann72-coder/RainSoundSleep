@@ -6,7 +6,7 @@ enum class LayerCategory(val title: String) {
     SYNTH("Synthese – endlos & ohne Wiederholung"),
 }
 
-enum class LayerKind { RECORDING, SYNTH_RAIN, SYNTH_DRIPS, SYNTH_BROWN, SYNTH_PINK, SYNTH_BOWL }
+enum class LayerKind { RECORDING, SYNTH_RAIN, SYNTH_DRIPS, SYNTH_BROWN, SYNTH_PINK, SYNTH_BOWL, SYNTH_PAD }
 
 /**
  * @param calibrationDb brings every recording to the same perceived loudness (measured EBU R128, see tools/).
@@ -50,6 +50,7 @@ object SoundCatalog {
         LayerDef("synth_drips", "Tropfende Regenrinne", "Einzelne Tropfen fallen in eine Pfütze.", LayerCategory.SYNTH, LayerKind.SYNTH_DRIPS),
         LayerDef("synth_brown", "Tiefes Rauschen", "Weiches braunes Rauschen – überdeckt Störgeräusche.", LayerCategory.SYNTH, LayerKind.SYNTH_BROWN),
         LayerDef("synth_pink", "Rosa Rauschen", "Gleichmäßig wie Landregen. In Studien mit tieferem Schlaf verbunden.", LayerCategory.SYNTH, LayerKind.SYNTH_PINK),
+        LayerDef("synth_pad", "Klangteppich", "Ein warmer, schwebender Akkord – atmet bei den Atemübungen mit dir.", LayerCategory.SYNTH, LayerKind.SYNTH_PAD),
         LayerDef("synth_bowl", "Klangschalen", "Sanfte Schläge auf drei Klangschalen, die lange nachklingen – zum Meditieren und Aufwachen.", LayerCategory.SYNTH, LayerKind.SYNTH_BOWL),
     )
 

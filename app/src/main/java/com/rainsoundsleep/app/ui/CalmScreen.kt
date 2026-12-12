@@ -74,6 +74,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -232,6 +233,7 @@ fun CalmScreen(
 ) {
     var pattern by rememberSaveable { mutableIntStateOf(1) }
     var minutes by rememberSaveable { mutableIntStateOf(5) }
+    val settings by vm.settings.collectAsState()
     val pad = Modifier.padding(horizontal = 20.dp)
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 32.dp)) {
@@ -258,8 +260,8 @@ fun CalmScreen(
                         Text("Atem-Regen", style = MaterialTheme.typography.titleLarge)
                     }
                     Text(
-                        "Der Regen atmet mit dir: Er schwillt beim Einatmen an und wird beim Ausatmen leiser. " +
-                            "Du kannst die Augen schließen und einfach dem Regen folgen.",
+                        "Der Klang atmet mit dir: Er schwillt beim Einatmen an und wird beim Ausatmen leiser. " +
+                            "Du kannst die Augen schließen und ihm einfach folgen.",
                         style = MaterialTheme.typography.bodyMedium, color = Rain.TextDim,
                     )
                     Spacer(Modifier.height(12.dp))
@@ -275,6 +277,17 @@ fun CalmScreen(
                                 Text(p.name, style = MaterialTheme.typography.titleMedium, color = if (sel) Rain.Calm else Rain.Text)
                                 Text(p.subtitle, style = MaterialTheme.typography.bodyMedium, color = Rain.TextDim)
                             }
+                        }
+                    }
+                    Spacer(Modifier.height(4.dp))
+                    Text("Klang", style = MaterialTheme.typography.labelLarge, color = Rain.TextDim)
+                    FlowRow {
+                        listOf("Klangteppich", "Meer", "Leiser Regen", "Mein Mix").forEachIndexed { i, name ->
+                            FilterChip(
+                                selected = settings.breathSound == i,
+                                onClick = { vm.updateSettings { it.copy(breathSound = i) } },
+                                label = { Text(name) }, colors = chipColors(), modifier = Modifier.padding(end = 8.dp),
+                            )
                         }
                     }
                     Spacer(Modifier.height(4.dp))

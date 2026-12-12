@@ -129,6 +129,7 @@ class Mixer(
         val brown = if (def.kind == LayerKind.SYNTH_BROWN) BrownSynth(rng) else null
         val pink = if (def.kind == LayerKind.SYNTH_PINK) PinkSynth(rng) else null
         val bowl = if (def.kind == LayerKind.SYNTH_BOWL) BowlSynth(rng) else null
+        val pad = if (def.kind == LayerKind.SYNTH_PAD) PadSynth(rng) else null
         val gain = Smoother(0.6f)
         val drift = SlowDrift(rng, 12f, 45f)
         val calib = dbToGain(def.calibrationDb) * when (def.kind) {
@@ -138,12 +139,15 @@ class Mixer(
             LayerKind.SYNTH_BROWN -> 0.5f
             LayerKind.SYNTH_PINK -> 0.3f // measured 3.5 dB louder than the rain layers at 0.45
             LayerKind.SYNTH_BOWL -> 0.15f
+            LayerKind.SYNTH_PAD -> 1f
         }
         /** Recordings with very spiky drops or crackles get their extreme peaks softened. */
         val tamer = TAMED[def.id]?.let { TransientTamer(it) }
         var requested = false
         var silentFrames = 0
         val isRain = def.category == LayerCategory.RAIN || def.kind == LayerKind.SYNTH_RAIN
+        /** follows the breath in the breathing exercise */
+        val breathes = isRain || def.kind == LayerKind.SYNTH_PAD || def.id == "waves" || def.id == "stream"
 
         fun render(l: FloatArray, r: FloatArray, n: Int, gains: FloatArray) {
             when {
@@ -162,6 +166,7 @@ class Mixer(
                 brown != null -> brown.render(l, r, n, gains)
                 pink != null -> pink.render(l, r, n, gains)
                 bowl != null -> bowl.render(l, r, n, gains)
+                pad != null -> pad.render(l, r, n, gains)
             }
         }
     }
@@ -278,7 +283,7 @@ class Mixer(
             if (snapLayers) layer.gain.snap(target)
             for (i in 0 until n) gains[i] = layer.gain.next()
             // the breath acts sample-exact on the rain (no smoothing lag): heard exactly when shown
-            if (breathing && layer.isRain) for (i in 0 until n) gains[i] *= breathGain[i]
+            if (breathing && layer.breathes) for (i in 0 until n) gains[i] *= breathGain[i]
             val dstL = if (layer.def.inside) inL else outL
             val dstR = if (layer.def.inside) inR else outR
             val tamer = layer.tamer

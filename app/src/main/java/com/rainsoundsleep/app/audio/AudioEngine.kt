@@ -139,7 +139,10 @@ class AudioEngine(context: Context, private val alarm: Boolean = false) {
             if (t.getTimestamp(ts) && ts.framePosition > 0) {
                 val presented = ts.framePosition + (now - ts.nanoTime) * SAMPLE_RATE / 1e9
                 val lat = (framesWritten - presented) / SAMPLE_RATE
-                if (lat in 0.0..2.0) latencySec = latencySec?.let { it * 0.7 + lat * 0.3 } ?: lat
+                if (lat in 0.0..2.0) {
+                    latencySec = latencySec?.let { it * 0.7 + lat * 0.3 } ?: lat
+                    mixer.thunder.outputLatencySec = latencySec!!.toFloat()
+                }
             }
         } catch (_: Exception) {
         }

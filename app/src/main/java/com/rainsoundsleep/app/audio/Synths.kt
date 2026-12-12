@@ -320,3 +320,69 @@ class BowlSynth(private val rng: Rng) {
         }
     }
 }
+
+/**
+ * "Klangteppich": a warm, floating chord for breathing and meditation (D major with an added ninth,
+ * low and open). Every note is two slightly detuned oscillators – one leaning left, one right – with
+ * soft 2nd and 3rd harmonics, so the chord beats slowly and lives; each note also swells on its own
+ * very slow cycle. Pure tones, no noise: nothing in it can sound harsh. Rotating phasors, no sin() per sample.
+ */
+class PadSynth(private val rng: Rng) {
+    private class Osc(freq: Double) {
+        private val cw: Float
+        private val sw: Float
+        private var c = 1f
+        private var s = 0f
+
+        init {
+            val w = 2.0 * PI * freq / SAMPLE_RATE
+            cw = cos(w).toFloat(); sw = sin(w).toFloat()
+        }
+
+        fun next(): Float {
+            val nc = c * cw - s * sw
+            s = c * sw + s * cw
+            c = nc
+            return s
+        }
+
+        fun renorm() {
+            val m = 1f / kotlin.math.sqrt(c * c + s * s)
+            c *= m; s *= m
+        }
+    }
+
+    private class Note(f: Double, val amp: Float, rng: Rng) {
+        val l1 = Osc(f * (1.0 - 0.0011)); val r1 = Osc(f * (1.0 + 0.0013))
+        val l2 = Osc(2 * f * (1.0 + 0.0007)); val r2 = Osc(2 * f * (1.0 - 0.0009))
+        val l3 = Osc(3 * f)
+        val swellW = 2.0 * PI * (0.025 + rng.next() * 0.04) / SAMPLE_RATE
+        var swellPh = rng.next() * 2.0 * PI
+    }
+
+    private val notes = listOf(
+        73.42 to 0.30f,  // D2
+        110.0 to 0.42f,  // A2
+        146.83 to 0.50f, // D3
+        184.99 to 0.30f, // F#3
+        220.0 to 0.38f,  // A3
+        329.63 to 0.16f, // E4 – the open, hopeful ninth
+    ).map { (f, a) -> Note(f, a, rng) }
+    private var count = 0
+
+    fun render(outL: FloatArray, outR: FloatArray, n: Int, gains: FloatArray) {
+        for (note in notes) {
+            note.swellPh += note.swellW * n
+            val sw = (0.7 + 0.3 * sin(note.swellPh)).toFloat() * note.amp * 0.12f
+            for (i in 0 until n) {
+                val g = gains[i] * sw
+                val h3 = note.l3.next() * 0.05f
+                outL[i] += (note.l1.next() + note.l2.next() * 0.22f + h3) * g
+                outR[i] += (note.r1.next() + note.r2.next() * 0.22f + h3) * g
+            }
+        }
+        if (++count % 64 == 0) for (note in notes) {
+            note.l1.renorm(); note.r1.renorm(); note.l2.renorm(); note.r2.renorm(); note.l3.renorm()
+        }
+    }
+}
