@@ -27,14 +27,15 @@ Updates lassen sich direkt über die vorhandene Version installieren (fester Sig
 - **Klang-Feinabstimmung**: alle Ebenen auf ≈ −29 LUFS (±0,3 dB) eingemessen; ein Transienten-Zähmer mit
   2 ms Vorausschau dämpft einzelne extrem laute Tropfen und Knackser (Wald, Zelt, Schirm, Nieselregen,
   Kamin) um 6–12 dB, ohne den Grundklang anzutasten – nichts schreckt mehr aus dem Schlaf.
-- **Atem-Animation**: bildgenaue Uhr, weich an den Audiotakt gekoppelt (flüssig und synchron zum Regen);
-  Lichtblüte, die sich beim Einatmen öffnet, lebendige Kugel in Phasenfarben, Wellenringe wie Tropfen auf
-  einem Teich, einströmende/ausströmende Lichtpartikel, Zyklus-Ring mit allen Phasen, Sternenhimmel,
-  Countdown, Atemzug-Zähler und Hinweise pro Phase.
-- **Remasterte Aufnahmen**: Wald, Zelt und Kamin waren durch frühere Kompression bei 11 bzw. 15 kHz
-  abgeschnitten – die Höhen sind per Bandbreiten-Erweiterung wiederhergestellt.
-- **Räumlichkeit** (zweite, breite, gespiegelte Stimme je Aufnahme: dichter, Regen rundherum) und
-  **Raumtiefe** (kleiner, weicher Raum, der alle Ebenen verbindet); Ausgabe 4 dB voller.
+- **Atem-Übungen**: Szene eines nächtlichen Teichs mit Polarlicht – Lichtkugel mit sich öffnender Blüte,
+  Spiegelung im Wasser, Wellenringe bei jedem Ausatmen, Regentropfen auf dem Wasser, Zyklus-Ring, Countdown.
+  Bildgenaue Uhr, gekoppelt an die gemessene Audio-Latenz (auch Bluetooth). Der Regen folgt dem Atem
+  sample-genau: ±7 dB und heller/dunkler, dazu eine Klangschale bei jedem Wechsel. Neu: Seufzer-Atmung
+  (Cyclic Sighing, Balban et al., Cell Reports Medicine 2023).
+- **Neue Feldaufnahmen** (Freesound, CC0, volle Bandbreite, 120-s-Ausschnitte): Starkregen, Zelt,
+  große Blätter, Wald, Regenschirm, Dachfenster, binaurales Kaminfeuer – ersetzen kurze, teils auf 11 kHz
+  beschnittene MP3-Clips. Neue Szenen „Unterm Dachfenster“ und „Grüner Regen“.
+- **Modernes Erscheinungsbild**: Schrift Manrope, Polarlicht-Hintergrund, Karten aus Milchglas.
 - **Klangfarbe**, **Sanft-Modus** (Kompressor gegen Lautstärkespitzen) und **Einschlaf-Kurve**
   (über die Timer-Dauer leiser und dunkler).
 - **Schlaftagebuch**: morgens ein Tipp „Wie hast du geschlafen?“ – zeigt, nach welchem Regen du am besten schläfst.
