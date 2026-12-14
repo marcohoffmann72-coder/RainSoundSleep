@@ -46,6 +46,9 @@ LOOPS = [
     # the same rain 41 s later, which is uncorrelated noise – a natural, wide stereo image
     ("rain_leaves", "fs-874301-rain-close-leaves.ogg", dict(length=120, decorrelate=41.0, filter="highpass=f=60:poles=2")),
     ("rain_coast", "fs-571005-rain-distant-ocean.ogg", dict(length=120)),
+    # full, natural tonal balance (near pink, real low end): the warm core of the rain scenes
+    ("rain_spring", "fs-852917-gentle-steady-spring-rain.ogg", dict(length=150, filter="highpass=f=35:poles=2")),
+    ("rain_near", "fs-393535-rain-drops-binaural.ogg", dict(length=150, filter="highpass=f=35:poles=2")),
     # --- atmosphere ---
     ("wind", "omarchy-wind.ogg", dict(length=90)),
     # the close binaural fire has a strong low roar (+28 dB at 63 Hz): kept warm, not booming

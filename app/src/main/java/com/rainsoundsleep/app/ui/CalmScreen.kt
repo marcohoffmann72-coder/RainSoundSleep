@@ -134,12 +134,12 @@ private val programs = listOf(
     ),
     Program(
         "Durchschlafen", "Aufwachen durch Geräusche: Straße, Nachbarn, Schnarchen",
-        "Läuft die ganze Nacht ohne Timer. Rosa Rauschen und Endlos-Regen decken plötzliche Geräusche ab, " +
+        "Läuft die ganze Nacht ohne Timer. Rosa Rauschen und gleichmäßiger Regen decken plötzliche Geräusche ab, " +
             "sodass sie weniger aus dem Schlaf reißen. Kein Donner, keine Wiederholungen.",
         Icons.Rounded.NightsStay,
         Mix(
             id = "program_durchschlafen", name = "Durchschlafen", icon = "moon",
-            volumes = mapOf("synth_rain" to 0.55f, "synth_pink" to 0.35f, "synth_brown" to 0.25f, "rain_roof" to 0.25f),
+            volumes = mapOf("rain_spring" to 0.6f, "synth_pink" to 0.3f, "synth_brown" to 0.25f, "rain_roof" to 0.25f),
             liveliness = 0.05f, warmth = 0.3f, gentle = true,
         ), 0,
     ),
@@ -238,8 +238,8 @@ fun CalmScreen(
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 32.dp)) {
         item {
-            Box(Modifier.fillMaxWidth().height(250.dp)) {
-                SceneArt("breath", Modifier.matchParentSize())
+            Box(Modifier.fillMaxWidth().height(170.dp)) {
+                // the rain on the window (behind every page) shows through here
                 Column(Modifier.statusBarsPadding().padding(20.dp)) {
                     Text("Ruhe", style = MaterialTheme.typography.displaySmall, color = Color.White)
                     Text(
@@ -282,7 +282,7 @@ fun CalmScreen(
                     Spacer(Modifier.height(4.dp))
                     Text("Klang", style = MaterialTheme.typography.labelLarge, color = Rain.TextDim)
                     FlowRow {
-                        listOf("Klangteppich", "Meer", "Leiser Regen", "Mein Mix").forEachIndexed { i, name ->
+                        listOf("Klangteppich", "Meeresatmen", "Regen & Klang", "Mein Mix").forEachIndexed { i, name ->
                             FilterChip(
                                 selected = settings.breathSound == i,
                                 onClick = { vm.updateSettings { it.copy(breathSound = i) } },

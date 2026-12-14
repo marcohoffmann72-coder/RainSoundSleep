@@ -11,6 +11,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
@@ -22,9 +26,9 @@ object Rain {
     val Night = Color(0xFF060A12)
     val Deep = Color(0xFF0B1424)
     // cards are frosted glass: the aurora behind shines softly through
-    val Card = Color(0xD0101B30)
+    val Card = Color(0xB80E1626)
     val CardHigh = Color(0xFF17243C)
-    val Line = Color(0x24C8DCFF)
+    val Line = Color(0x26DCE8FF)
     val Track = Color(0xFF26354F)
     val Drop = Color(0xFF6FA8FF)
     val DropSoft = Color(0xFF9CC3FF)
@@ -107,6 +111,19 @@ fun Modifier.auroraBackground(): Modifier = this.drawWithCache {
         drawRect(violet)
     }
 }
+
+/** Large panels: a little rounder than cards. */
+val PanelShape = androidx.compose.foundation.shape.RoundedCornerShape(32.dp)
+
+/**
+ * Frosted glass over the rain: a dark, slightly blue veil that lets the lights behind shine through,
+ * lighter at the top like real glass catching light, with a fine luminous edge.
+ */
+fun Modifier.glass(shape: androidx.compose.ui.graphics.Shape, edge: Color = Color(0x40FFFFFF)): Modifier = this
+    .clip(shape)
+    .background(Brush.verticalGradient(listOf(Color(0x8A1B2944), Color(0xC20A111E))))
+    .background(Brush.radialGradient(listOf(Color(0x14FFFFFF), Color.Transparent), radius = 900f, center = Offset(0f, 0f)))
+    .border(1.dp, Brush.verticalGradient(listOf(edge, edge.copy(alpha = edge.alpha * 0.25f))), shape)
 
 @Composable
 fun RainTheme(content: @Composable () -> Unit) {

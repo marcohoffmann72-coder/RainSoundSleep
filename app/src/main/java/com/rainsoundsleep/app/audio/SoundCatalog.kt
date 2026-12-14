@@ -6,7 +6,7 @@ enum class LayerCategory(val title: String) {
     SYNTH("Synthese – endlos & ohne Wiederholung"),
 }
 
-enum class LayerKind { RECORDING, SYNTH_RAIN, SYNTH_DRIPS, SYNTH_BROWN, SYNTH_PINK, SYNTH_BOWL, SYNTH_PAD }
+enum class LayerKind { RECORDING, SYNTH_RAIN, SYNTH_DRIPS, SYNTH_BROWN, SYNTH_PINK, SYNTH_BOWL, SYNTH_PAD, SYNTH_OCEAN }
 
 /**
  * @param calibrationDb brings every recording to the same perceived loudness (measured EBU R128, see tools/).
@@ -24,6 +24,8 @@ data class LayerDef(
 
 object SoundCatalog {
     val layers = listOf(
+        LayerDef("rain_spring", "Frühlingsregen", "Ruhiger, gleichmäßiger Landregen – voll und natürlich, ohne harte Tropfen.", LayerCategory.RAIN, calibrationDb = 3f),
+        LayerDef("rain_near", "Regen ganz nah", "Binaural aufgenommen: weiche Tropfen rund um dich – am schönsten mit Kopfhörern.", LayerCategory.RAIN, calibrationDb = 0f),
         LayerDef("rain_roof", "Regen auf Ziegeldach", "Gleichmäßiger, warmer Landregen – der Klassiker zum Einschlafen.", LayerCategory.RAIN, calibrationDb = 0f),
         LayerDef("rain_window", "Regen am Fenster", "Tropfen prasseln an die halb offene Scheibe.", LayerCategory.RAIN, calibrationDb = 0f),
         LayerDef("rain_soft", "Sanfter Regen", "Leiser, feiner Nieselregen mit einzelnen Tropfen.", LayerCategory.RAIN, calibrationDb = 6.4f),
@@ -50,7 +52,8 @@ object SoundCatalog {
         LayerDef("synth_drips", "Tropfende Regenrinne", "Einzelne Tropfen fallen in eine Pfütze.", LayerCategory.SYNTH, LayerKind.SYNTH_DRIPS),
         LayerDef("synth_brown", "Tiefes Rauschen", "Weiches braunes Rauschen – überdeckt Störgeräusche.", LayerCategory.SYNTH, LayerKind.SYNTH_BROWN),
         LayerDef("synth_pink", "Rosa Rauschen", "Gleichmäßig wie Landregen. In Studien mit tieferem Schlaf verbunden.", LayerCategory.SYNTH, LayerKind.SYNTH_PINK),
-        LayerDef("synth_pad", "Klangteppich", "Ein warmer, schwebender Akkord – atmet bei den Atemübungen mit dir.", LayerCategory.SYNTH, LayerKind.SYNTH_PAD),
+        LayerDef("synth_ocean", "Meeresatmen", "Eine Welle, die mit dir atmet: sie rollt beim Einatmen heran und zieht sich beim Ausatmen zurück.", LayerCategory.SYNTH, LayerKind.SYNTH_OCEAN),
+        LayerDef("synth_pad", "Klangteppich", "Ein warmer Akkord, der mit dir atmet: beim Einatmen blüht er auf, beim Ausatmen wird er still und tief.", LayerCategory.SYNTH, LayerKind.SYNTH_PAD),
         LayerDef("synth_bowl", "Klangschalen", "Sanfte Schläge auf drei Klangschalen, die lange nachklingen – zum Meditieren und Aufwachen.", LayerCategory.SYNTH, LayerKind.SYNTH_BOWL),
     )
 

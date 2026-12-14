@@ -352,5 +352,25 @@
   "seconds": 120.0,
   "loudness_in": -40.3,
   "peak_db": -1.0
+ },
+ "rain_spring": {
+  "src": "fs-852917-gentle-steady-spring-rain.ogg",
+  "window": [
+   0.0,
+   150.0
+  ],
+  "seconds": 150.0,
+  "loudness_in": -40.3,
+  "peak_db": -1.0
+ },
+ "rain_near": {
+  "src": "fs-393535-rain-drops-binaural.ogg",
+  "window": [
+   97.0,
+   247.0
+  ],
+  "seconds": 150.0,
+  "loudness_in": -53.8,
+  "peak_db": -3.2
  }
 }

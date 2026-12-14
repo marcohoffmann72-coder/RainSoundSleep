@@ -188,10 +188,19 @@ fun MainScreen(vm: MainViewModel) {
     }
     BackHandler(enabled = tab != Tab.HOME) { tab = Tab.HOME }
 
+    // rain on the window pane behind every page; darker behind the text-heavy ones
+    val backDim by androidx.compose.animation.core.animateFloatAsState(
+        if (tab == Tab.HOME) 0f else 0.62f, androidx.compose.animation.core.tween(600), label = "backDim",
+    )
+    Box(Modifier.fillMaxSize()) {
+    RainWindow(
+        Modifier.fillMaxSize(), playing = player.isPlaying, flashes = vm.lightning,
+        flashEnabled = settings.showLightning && player.isPlaying, dim = backDim,
+    )
     Scaffold(
         containerColor = Color.Transparent,
         contentColor = Rain.Text,
-        modifier = Modifier.fillMaxSize().auroraBackground(),
+        modifier = Modifier.fillMaxSize(),
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         bottomBar = { GlassBar(tab, onSelect = { tab = it }, alarmBadge = alarms.any { it.enabled }) },
     ) { padding ->
@@ -237,9 +246,10 @@ fun MainScreen(vm: MainViewModel) {
             // the status bar keeps a dark backdrop, so scrolled content never runs under the clock
             Box(
                 Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars)
-                    .background(Brush.verticalGradient(listOf(Rain.Night.copy(alpha = 0.92f), Rain.Night.copy(alpha = 0.75f))))
+                    .background(Brush.verticalGradient(if (tab == Tab.HOME) listOf(Rain.Night.copy(alpha = 0.35f), Color.Transparent) else listOf(Rain.Night.copy(alpha = 0.92f), Rain.Night.copy(alpha = 0.75f))))
             )
         }
+    }
     }
 
     if (timerSheet) {

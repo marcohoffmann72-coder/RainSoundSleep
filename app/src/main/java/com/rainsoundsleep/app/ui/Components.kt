@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Air
+import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.material.icons.rounded.AllInclusive
 import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.Bolt
@@ -122,6 +123,9 @@ fun layerIcon(id: String): ImageVector = when (id) {
     "crickets" -> Icons.Rounded.NightsStay
     "birds" -> Icons.Rounded.Park
     "synth_bowl", "synth_pad" -> Icons.Rounded.Spa
+    "synth_ocean" -> Icons.Rounded.Waves
+    "rain_spring" -> Icons.Rounded.WaterDrop
+    "rain_near" -> Icons.Rounded.Headphones
     else -> Icons.Rounded.WaterDrop
 }
 

@@ -19,7 +19,7 @@ object AlarmSounds {
         AlarmSound("bowl", "Klangschalen", "moon", mapOf("synth_bowl" to 0.85f, "rain_soft" to 0.2f)),
         AlarmSound("stream", "Bach im Wald", "umbrella", mapOf("stream" to 0.6f, "birds" to 0.55f)),
         AlarmSound("waves", "Meer am Morgen", "sea", mapOf("waves" to 0.7f, "birds" to 0.35f)),
-        AlarmSound("rain", "Sanfter Regen", "rain", mapOf("rain_roof" to 0.65f, "rain_soft" to 0.45f)),
+        AlarmSound("rain", "Sanfter Regen", "rain", mapOf("rain_spring" to 0.65f, "rain_roof" to 0.4f)),
         AlarmSound("storm", "Gewitter (für Tiefschläfer)", "bolt", mapOf("rain_storm" to 0.8f, "rain_heavy" to 0.5f), thunder = true),
         AlarmSound("system", "Wecker-Ton des Handys", "cloud", emptyMap()),
     )

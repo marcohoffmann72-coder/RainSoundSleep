@@ -52,6 +52,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -216,21 +219,32 @@ private fun Hero(
     onSleepMode: () -> Unit,
     onOpenMixer: () -> Unit,
 ) {
-    Box(Modifier.fillMaxWidth().height(560.dp)) {
-        SceneArt(artKeyFor(player.mix), Modifier.matchParentSize(), dim = if (player.isPlaying) 0f else 0.15f)
-        RainCanvas(Modifier.matchParentSize(), playing = player.isPlaying, density = 90, color = Color(0xFFCFE0FF))
-        LightningOverlay(vm.lightning, enabled = settings.showLightning && player.isPlaying, modifier = Modifier.matchParentSize())
-        // top scrim for the status bar and the greeting
-        Box(
-            Modifier.fillMaxWidth().height(220.dp)
-                .background(Brush.verticalGradient(listOf(Color(0xCC050912), Color(0x66050912), Color.Transparent)))
-        )
-        Column(Modifier.statusBarsPadding().padding(horizontal = 20.dp, vertical = 14.dp)) {
-            val shadow = androidx.compose.ui.graphics.Shadow(Color.Black.copy(alpha = 0.7f), blurRadius = 16f)
-            Text(greeting(), style = MaterialTheme.typography.displaySmall.copy(shadow = shadow), color = Color.White)
+    // the rain on the window pane (drawn behind every page) is the picture: the first screen is the
+    // night outside, the time and the player – nothing else
+    val screenH = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp
+    Box(Modifier.fillMaxWidth().height(maxOf(600, screenH - 84).dp)) {
+        val clock by androidx.compose.runtime.produceState(java.time.LocalTime.now()) {
+            while (true) {
+                value = java.time.LocalTime.now()
+                kotlinx.coroutines.delay(((60 - value.second) * 1000L).coerceAtLeast(500L))
+            }
+        }
+        Column(Modifier.statusBarsPadding().padding(horizontal = 28.dp).padding(top = 36.dp)) {
+            val shadow = androidx.compose.ui.graphics.Shadow(Color.Black.copy(alpha = 0.55f), blurRadius = 24f)
+            Text(
+                greeting().uppercase(), color = Color.White.copy(alpha = 0.72f),
+                style = MaterialTheme.typography.labelLarge.copy(letterSpacing = 3.sp, shadow = shadow),
+            )
+            Text(
+                "%02d:%02d".format(clock.hour, clock.minute), color = Color.White,
+                style = MaterialTheme.typography.displayLarge.copy(
+                    fontSize = 92.sp, lineHeight = 96.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraLight,
+                    letterSpacing = (-4).sp, shadow = shadow,
+                ),
+            )
             Text(
                 "Regen an, Bildschirm aus, loslassen.",
-                style = MaterialTheme.typography.bodyLarge.copy(shadow = shadow), color = Color(0xFFDCE5F3),
+                style = MaterialTheme.typography.bodyLarge.copy(shadow = shadow), color = Color.White.copy(alpha = 0.78f),
             )
         }
 
@@ -240,8 +254,8 @@ private fun Hero(
         ) {
             val glow by animateColorAsState(if (player.isPlaying) Rain.Drop.copy(alpha = 0.55f) else Rain.GlassLine, label = "glow")
             Column(
-                Modifier.fillMaxWidth().clip(CardShape).background(Rain.Glass).border(1.dp, glow, CardShape)
-                    .padding(horizontal = 18.dp, vertical = 16.dp),
+                Modifier.fillMaxWidth().padding(bottom = 8.dp).glass(PanelShape, glow)
+                    .padding(horizontal = 20.dp, vertical = 18.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -272,9 +286,29 @@ private fun Hero(
                     RoundAction(Icons.Rounded.Timer, "Timer", onOpenTimer)
                     Spacer(Modifier.weight(1f))
                     val scale by animateFloatAsState(if (player.isPlaying) 1f else 0.94f, label = "scale")
+                    // a soft halo breathes around the button while the rain plays
+                    val halo = androidx.compose.animation.core.rememberInfiniteTransition(label = "halo")
+                    val pulse by halo.animateFloat(
+                        0f, 1f,
+                        androidx.compose.animation.core.infiniteRepeatable(
+                            tween(4200, easing = androidx.compose.animation.core.LinearEasing),
+                        ),
+                        label = "pulse",
+                    )
                     Box(
-                        Modifier.size(84.dp * scale).clip(CircleShape)
-                            .background(Brush.radialGradient(listOf(Color.White, Rain.DropSoft)))
+                        Modifier.size(84.dp * scale)
+                            .drawBehind {
+                                if (player.isPlaying) {
+                                    val p = pulse
+                                    drawCircle(Rain.DropSoft.copy(alpha = 0.30f * (1f - p)), radius = size.minDimension / 2f * (1f + 0.45f * p))
+                                }
+                                drawCircle(
+                                    Brush.radialGradient(listOf(Rain.DropSoft.copy(alpha = 0.35f), Color.Transparent), radius = size.minDimension),
+                                    radius = size.minDimension,
+                                )
+                            }
+                            .clip(CircleShape)
+                            .background(Brush.linearGradient(listOf(Color.White, Color(0xFFCFE0FF), Color(0xFF9CC3FF))))
                             .clickable { vm.toggle() },
                         contentAlignment = Alignment.Center,
                     ) {

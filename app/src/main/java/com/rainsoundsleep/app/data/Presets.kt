@@ -5,8 +5,8 @@ object Presets {
     val all = listOf(
         Mix(
             id = "preset_landregen", name = "Sanfter Landregen", icon = "rain",
-            description = "Gleichmäßiger Regen auf dem Dach",
-            volumes = mapOf("rain_roof" to 0.75f, "rain_soft" to 0.35f), liveliness = 0.5f,
+            description = "Ruhiger, voller Landregen",
+            volumes = mapOf("rain_spring" to 0.72f, "rain_roof" to 0.4f), liveliness = 0.4f,
         ),
         Mix(
             id = "preset_gewitternacht", name = "Gewitternacht", icon = "storm",
@@ -46,8 +46,8 @@ object Presets {
         Mix(
             id = "preset_tiefschlaf", name = "Tiefschlaf", icon = "moon",
             description = "Weicher Regen, wird zum Timer-Ende leiser und dunkler",
-            volumes = mapOf("synth_rain" to 0.65f, "synth_pink" to 0.3f, "synth_brown" to 0.35f, "rain_roof" to 0.3f),
-            liveliness = 0.15f, warmth = 0.25f, windDown = true,
+            volumes = mapOf("rain_spring" to 0.65f, "rain_roof" to 0.35f, "synth_brown" to 0.2f),
+            liveliness = 0.15f, windDown = true,
         ),
         Mix(
             id = "preset_schirm", name = "Spaziergang", icon = "umbrella",
@@ -57,7 +57,7 @@ object Presets {
         Mix(
             id = "preset_grollen", name = "Fernes Grollen", icon = "cloud",
             description = "Leiser Regen, das Gewitter zieht vorbei",
-            volumes = mapOf("rain_soft" to 0.6f, "synth_rain" to 0.4f),
+            volumes = mapOf("rain_spring" to 0.6f, "rain_near" to 0.3f),
             thunderOn = true, thunderLevel = 0.6f, thunderFrequency = 0.35f, thunderDistance = 0.6f, liveliness = 0.4f,
             stormPass = true,
         ),
@@ -69,7 +69,7 @@ object Presets {
         Mix(
             id = "preset_sommernacht", name = "Sommernacht", icon = "night",
             description = "Der Regen lässt nach, die Grillen kommen",
-            volumes = mapOf("rain_soft" to 0.45f, "rain_leaves" to 0.3f, "crickets" to 0.4f), liveliness = 0.3f,
+            volumes = mapOf("rain_spring" to 0.5f, "crickets" to 0.35f), liveliness = 0.3f,
         ),
         Mix(
             id = "preset_dachfenster", name = "Unterm Dachfenster", icon = "window",
@@ -84,8 +84,8 @@ object Presets {
         Mix(
             id = "preset_hafen", name = "Sicherer Hafen", icon = "harbor",
             description = "Für unruhige Gedanken: gleichmäßig, ohne Überraschungen",
-            volumes = mapOf("synth_rain" to 0.6f, "synth_pink" to 0.35f, "rain_roof" to 0.4f),
-            liveliness = 0.08f, warmth = 0.35f, gentle = true,
+            volumes = mapOf("rain_spring" to 0.6f, "rain_near" to 0.3f, "rain_roof" to 0.25f),
+            liveliness = 0.08f, gentle = true,
         ),
     )
 
@@ -93,7 +93,7 @@ object Presets {
     val breath = Mix(
         id = "preset_atem", name = "Atem-Regen", icon = "breath",
         description = "Der Regen atmet mit dir",
-        volumes = mapOf("rain_roof" to 0.6f, "synth_rain" to 0.35f), liveliness = 0f, warmth = 0.2f, gentle = true,
+        volumes = mapOf("rain_spring" to 0.6f), liveliness = 0f,
     )
 
     /** The sounds offered for the breathing exercise (index = Settings.breathSound; 3 = the listener's own mix). */
@@ -104,14 +104,14 @@ object Presets {
             volumes = mapOf("synth_pad" to 0.7f), liveliness = 0f,
         ),
         Mix(
-            id = "preset_atem_sea", name = "Meer", icon = "breath",
-            description = "Wellen, die mit dir atmen",
-            volumes = mapOf("waves" to 0.6f), liveliness = 0f,
+            id = "preset_atem_sea", name = "Meeresatmen", icon = "breath",
+            description = "Eine Welle, die mit dir atmet",
+            volumes = mapOf("synth_ocean" to 0.7f), liveliness = 0f,
         ),
         Mix(
-            id = "preset_atem_rain", name = "Leiser Regen", icon = "breath",
-            description = "Gleichmäßiger, ruhiger Regen",
-            volumes = mapOf("rain_heavy" to 0.6f), liveliness = 0f,
+            id = "preset_atem_rain", name = "Regen & Klang", icon = "breath",
+            description = "Ruhiger Regen, der Klang führt den Atem",
+            volumes = mapOf("rain_spring" to 0.45f, "synth_pad" to 0.55f), liveliness = 0f,
         ),
     )
 

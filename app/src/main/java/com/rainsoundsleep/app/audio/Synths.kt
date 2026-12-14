@@ -1,6 +1,8 @@
 package com.rainsoundsleep.app.audio
 
 import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.ln
 import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.sin
@@ -321,68 +323,148 @@ class BowlSynth(private val rng: Rng) {
     }
 }
 
+/** Sine oscillator as a rotating phasor (no sin() per sample); renormalised now and then. */
+private class Osc(freq: Double) {
+    private val cw: Float
+    private val sw: Float
+    private var c = 1f
+    private var s = 0f
+
+    init {
+        val w = 2.0 * PI * freq / SAMPLE_RATE
+        cw = cos(w).toFloat(); sw = sin(w).toFloat()
+    }
+
+    fun next(): Float {
+        val nc = c * cw - s * sw
+        s = c * sw + s * cw
+        c = nc
+        return s
+    }
+
+    fun renorm() {
+        val m = 1f / kotlin.math.sqrt(c * c + s * s)
+        c *= m; s *= m
+    }
+}
+
 /**
- * "Klangteppich": a warm, floating chord for breathing and meditation (D major with an added ninth,
- * low and open). Every note is two slightly detuned oscillators – one leaning left, one right – with
- * soft 2nd and 3rd harmonics, so the chord beats slowly and lives; each note also swells on its own
- * very slow cycle. Pure tones, no noise: nothing in it can sound harsh. Rotating phasors, no sin() per sample.
+ * "Klangteppich": a warm chord that breathes with you (D major with an added ninth, low and open).
+ * It has no movement of its own – everything it does follows the breath, so it is clearly in time:
+ * breathing in, the upper voices bloom and the tone opens; breathing out, they fade and only the
+ * warm low drone stays. Every voice is two slightly detuned oscillators, one leaning left, one right.
  */
 class PadSynth(private val rng: Rng) {
-    private class Osc(freq: Double) {
-        private val cw: Float
-        private val sw: Float
-        private var c = 1f
-        private var s = 0f
-
-        init {
-            val w = 2.0 * PI * freq / SAMPLE_RATE
-            cw = cos(w).toFloat(); sw = sin(w).toFloat()
-        }
-
-        fun next(): Float {
-            val nc = c * cw - s * sw
-            s = c * sw + s * cw
-            c = nc
-            return s
-        }
-
-        fun renorm() {
-            val m = 1f / kotlin.math.sqrt(c * c + s * s)
-            c *= m; s *= m
-        }
-    }
-
-    private class Note(f: Double, val amp: Float, rng: Rng) {
+    private class Voice(f: Double, val amp: Float, val bloom: Boolean) {
         val l1 = Osc(f * (1.0 - 0.0011)); val r1 = Osc(f * (1.0 + 0.0013))
         val l2 = Osc(2 * f * (1.0 + 0.0007)); val r2 = Osc(2 * f * (1.0 - 0.0009))
-        val l3 = Osc(3 * f)
-        val swellW = 2.0 * PI * (0.025 + rng.next() * 0.04) / SAMPLE_RATE
-        var swellPh = rng.next() * 2.0 * PI
     }
 
-    private val notes = listOf(
-        73.42 to 0.30f,  // D2
-        110.0 to 0.42f,  // A2
-        146.83 to 0.50f, // D3
-        184.99 to 0.30f, // F#3
-        220.0 to 0.38f,  // A3
-        329.63 to 0.16f, // E4 – the open, hopeful ninth
-    ).map { (f, a) -> Note(f, a, rng) }
+    private val voices = listOf(
+        Voice(73.42, 0.30f, false),  // D2
+        Voice(110.0, 0.40f, false),  // A2
+        Voice(146.83, 0.42f, false), // D3
+        Voice(184.99, 0.30f, true),  // F#3
+        Voice(220.0, 0.34f, true),   // A3
+        Voice(293.66, 0.20f, true),  // D4
+        Voice(329.63, 0.16f, true),  // E4 – the open, hopeful ninth
+    )
     private var count = 0
+    private var lvSmooth = 0.6f
 
-    fun render(outL: FloatArray, outR: FloatArray, n: Int, gains: FloatArray) {
-        for (note in notes) {
-            note.swellPh += note.swellW * n
-            val sw = (0.7 + 0.3 * sin(note.swellPh)).toFloat() * note.amp * 0.12f
-            for (i in 0 until n) {
-                val g = gains[i] * sw
-                val h3 = note.l3.next() * 0.05f
-                outL[i] += (note.l1.next() + note.l2.next() * 0.22f + h3) * g
-                outR[i] += (note.r1.next() + note.r2.next() * 0.22f + h3) * g
+    /**
+     * [breath]: breath level per frame (0 out … 1 in) or null when not breathing; [depth] 0…1 how much
+     * the breath leads (fades in and out with the exercise).
+     */
+    fun render(outL: FloatArray, outR: FloatArray, n: Int, gains: FloatArray, breath: FloatArray?, depth: Float) {
+        for (i in 0 until n) {
+            val target = if (breath != null) 0.6f + (breath[i] - 0.6f) * depth else 0.6f
+            lvSmooth += (target - lvSmooth) * 0.0005f // ~40 ms: no zipper noise, no audible lag
+            val lv = lvSmooth
+            val base = (0.42f + 0.58f * lv) * 0.13f
+            val bloom = lv * lv * 0.13f
+            val h2 = 0.10f + 0.22f * lv
+            var a = 0f
+            var b = 0f
+            for (v in voices) {
+                val g = v.amp * (if (v.bloom) bloom else base)
+                a += (v.l1.next() + v.l2.next() * h2) * g
+                b += (v.r1.next() + v.r2.next() * h2) * g
             }
+            val gg = gains[i]
+            outL[i] += a * gg
+            outR[i] += b * gg
         }
-        if (++count % 64 == 0) for (note in notes) {
-            note.l1.renorm(); note.r1.renorm(); note.l2.renorm(); note.r2.renorm(); note.l3.renorm()
+        if (++count % 64 == 0) for (v in voices) {
+            v.l1.renorm(); v.r1.renorm(); v.l2.renorm(); v.r2.renorm()
+        }
+    }
+}
+
+/**
+ * "Meeresatmen": a synthetic surf that breathes with you. Breathing in, a wave rolls in – it grows
+ * louder and brighter; at the top it breaks into soft foam; breathing out, it washes back and the
+ * sea becomes a low, quiet murmur. Outside the exercise it keeps its own slow rhythm (about 11 s).
+ * Pink noise, independent for left and right, so the sea is wide and has no pitch.
+ */
+class OceanSynth(private val rng: Rng) {
+    private val pinkL = Pink(rng)
+    private val pinkR = Pink(rng)
+    private val lp = Array(4) { Biquad() }
+    private val foamHpL = Biquad().apply { highpass(2200f, 0.6f) }
+    private val foamHpR = Biquad().apply { highpass(2200f, 0.6f) }
+    private val foamLpL = Biquad().apply { lowpass(9000f, 0.6f) }
+    private val foamLpR = Biquad().apply { lowpass(9000f, 0.6f) }
+    private val hpL = Biquad().apply { highpass(35f) }
+    private val hpR = Biquad().apply { highpass(35f) }
+    private var lvSmooth = 0.3f
+    private var foam = 0f
+    private val foamRelease = (1.0 - exp(-1.0 / (1.6 * SAMPLE_RATE))).toFloat()
+    private val foamAttack = (1.0 - exp(-1.0 / (0.35 * SAMPLE_RATE))).toFloat()
+    // own rhythm when not breathing
+    private var autoT = 0.0
+    private var autoLen = 11.0
+    private var lastCut = -1f
+    private var body = 0f
+
+    private fun autoLevel(): Float {
+        val inPart = 0.42
+        val x = autoT / autoLen
+        val e = if (x < inPart) x / inPart else 1.0 - (x - inPart) / (1.0 - inPart)
+        return (0.5 - 0.5 * cos(PI * e)).toFloat()
+    }
+
+    fun render(outL: FloatArray, outR: FloatArray, n: Int, gains: FloatArray, breath: FloatArray?, depth: Float) {
+        for (i in 0 until n) {
+            autoT += 1.0 / SAMPLE_RATE
+            if (autoT >= autoLen) {
+                autoT -= autoLen; autoLen = 9.5 + rng.next() * 4.0
+            }
+            val own = autoLevel()
+            val target = if (breath != null) own + (breath[i] - own) * depth else own
+            lvSmooth += (target - lvSmooth) * 0.0005f
+            val w = lvSmooth
+            if (i and 31 == 0) {
+                val cut = exp(ln(260f) + (ln(3200f) - ln(260f)) * w)
+                if (abs(cut - lastCut) > 2f) {
+                    lp[0].lowpass(cut, 0.54f); lp[1].lowpass(cut, 1.31f)
+                    lp[2].lowpass(cut, 0.54f); lp[3].lowpass(cut, 1.31f)
+                    lastCut = cut
+                }
+                body = dbToGain(-15f * (1f - w)) * 0.55f
+            }
+            val wl = pinkL.next()
+            val wr = pinkR.next()
+            val bl = hpL.process(lp[1].process(lp[0].process(wl))) * body
+            val br = hpR.process(lp[3].process(lp[2].process(wr))) * body
+            // foam: rises as the wave breaks, lingers while it washes back
+            val ft = w * w * w * w
+            foam += (ft - foam) * (if (ft > foam) foamAttack else foamRelease)
+            val fl = foamLpL.process(foamHpL.process(wr)) * foam * 0.22f
+            val fr = foamLpR.process(foamHpR.process(wl)) * foam * 0.22f
+            val g = gains[i]
+            outL[i] += (bl + fl) * g
+            outR[i] += (br + fr) * g
         }
     }
 }

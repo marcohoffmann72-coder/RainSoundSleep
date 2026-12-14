@@ -104,6 +104,9 @@ class PlaybackController(
     val lightning: SharedFlow<Float> = _lightning
 
     private var breathEndAt: Long? = null
+    /** What played before a breathing exercise replaced it (restored afterwards), and whether it played. */
+    private var beforeBreath: Mix? = null
+    private var beforeBreathPlaying = false
     private var stormStart = 0L
 
     /** How long the last start took until the rain could be heard (diagnosis in the settings). */
@@ -245,6 +248,8 @@ class PlaybackController(
         timerChosen = false
         stormStart = 0L
         _state.update { it.copy(wakeAt = null) }
+        beforeBreath?.let { applyMix(it) } // remember the listener's own mix, not the breathing sound
+        beforeBreath = null
         stopBreathing()
         engine.mixer.windDown = 0f
         main.removeCallbacks(idleStop)
@@ -297,6 +302,10 @@ class PlaybackController(
         val mix = _state.value.mix
         // a storm is not a good companion for a breathing exercise
         val chosen = Presets.breathSounds.getOrNull(settings.breathSound)
+        if (!_state.value.breathing) {
+            beforeBreath = if (chosen != null && _state.value.mix.id != chosen.id) _state.value.mix else null
+            beforeBreathPlaying = _state.value.isPlaying
+        }
         when {
             chosen != null -> if (_state.value.mix.id != chosen.id || !_state.value.isPlaying) play(chosen)
             // "my mix" – but a storm is not a good companion for a breathing exercise
@@ -314,9 +323,20 @@ class PlaybackController(
     }
 
     fun stopBreathing() {
+        val wasBreathing = _state.value.breathing
         engine.mixer.breathOn = false
         breathEndAt = null
         _state.update { it.copy(breathing = false, breathRemainingMs = 0) }
+        // the exercise had its own sound: bring back what was there before
+        val before = beforeBreath
+        beforeBreath = null
+        if (wasBreathing && before != null) {
+            if (beforeBreathPlaying && _state.value.isPlaying) play(before)
+            else {
+                applyMix(before)
+                pause()
+            }
+        }
     }
 
     /** Stage 0 inhale, 1 hold, 2 exhale, 3 hold and progress within it; read by the UI every frame. */

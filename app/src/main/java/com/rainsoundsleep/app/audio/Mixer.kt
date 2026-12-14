@@ -78,6 +78,9 @@ class Mixer(
         for (def in SoundCatalog.layers) volumes[def.id] = (map[def.id] ?: 0f).coerceIn(0f, 1f)
     }
 
+    /** The volume the engine currently has for a layer (tests, diagnosis). */
+    fun volumeOf(id: String): Float = volumes[id] ?: 0f
+
     fun setVolume(id: String, v: Float) {
         volumes[id] = v.coerceIn(0f, 1f)
     }
@@ -130,6 +133,7 @@ class Mixer(
         val pink = if (def.kind == LayerKind.SYNTH_PINK) PinkSynth(rng) else null
         val bowl = if (def.kind == LayerKind.SYNTH_BOWL) BowlSynth(rng) else null
         val pad = if (def.kind == LayerKind.SYNTH_PAD) PadSynth(rng) else null
+        val ocean = if (def.kind == LayerKind.SYNTH_OCEAN) OceanSynth(rng) else null
         val gain = Smoother(0.6f)
         val drift = SlowDrift(rng, 12f, 45f)
         val calib = dbToGain(def.calibrationDb) * when (def.kind) {
@@ -140,6 +144,7 @@ class Mixer(
             LayerKind.SYNTH_PINK -> 0.3f // measured 3.5 dB louder than the rain layers at 0.45
             LayerKind.SYNTH_BOWL -> 0.15f
             LayerKind.SYNTH_PAD -> 1f
+            LayerKind.SYNTH_OCEAN -> 1f
         }
         /** Recordings with very spiky drops or crackles get their extreme peaks softened. */
         val tamer = TAMED[def.id]?.let { TransientTamer(it) }
@@ -147,7 +152,7 @@ class Mixer(
         var silentFrames = 0
         val isRain = def.category == LayerCategory.RAIN || def.kind == LayerKind.SYNTH_RAIN
         /** follows the breath in the breathing exercise */
-        val breathes = isRain || def.kind == LayerKind.SYNTH_PAD || def.id == "waves" || def.id == "stream"
+        val breathes = isRain || def.id == "waves" || def.id == "stream"
 
         fun render(l: FloatArray, r: FloatArray, n: Int, gains: FloatArray) {
             when {
@@ -166,7 +171,8 @@ class Mixer(
                 brown != null -> brown.render(l, r, n, gains)
                 pink != null -> pink.render(l, r, n, gains)
                 bowl != null -> bowl.render(l, r, n, gains)
-                pad != null -> pad.render(l, r, n, gains)
+                pad != null -> pad.render(l, r, n, gains, breathNow, breathDepthNow)
+                ocean != null -> ocean.render(l, r, n, gains, breathNow, breathDepthNow)
             }
         }
     }
@@ -233,6 +239,7 @@ class Mixer(
         java.util.Arrays.fill(inR, 0, n, 0f)
 
         val breathing = breathBlock(n)
+        breathNow = if (breathing) breathLv else null
         // while breathing, the rain's own swells would blur the rhythm: it becomes steady
         val live = liveliness.coerceIn(0f, 1f) * (1f - 0.85f * breathDepthNow)
         val shower = showerDrift.nextBlock(n) * live * 2.5f
@@ -450,6 +457,9 @@ class Mixer(
     /** 0 … 1: how present the breathing is (fades in and out). */
     private var breathDepthNow = 0f
     private val breathGain = FloatArray(maxBlock)
+    /** breath level per frame (0 out … 1 in) for the synths that follow the breath themselves */
+    private val breathLv = FloatArray(maxBlock)
+    private var breathNow: FloatArray? = null
     private var breathLevelLast = 0.5f
     private var lastStage = -1
     private val breathLp = Array(4) { Biquad() }
@@ -512,6 +522,7 @@ class Mixer(
         for (i in 0 until n) {
             val l = from + (level - from) * (i + 1) / n
             breathGain[i] = dbToGain((l - 0.5f) * 8f * depth)
+            breathLv[i] = l
         }
         breathLevelLast = level
         return true

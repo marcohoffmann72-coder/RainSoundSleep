@@ -28,6 +28,8 @@ jeweils an den lautesten 4 Sekunden angeglichen.
 | fireplace | [(binaural) fire crackling](https://freesound.org/s/734248/) | yfjesse | CC0 |
 | rain_leaves | [Rain close up on leaves](https://freesound.org/s/874301/) (Mono; rechter Kanal 41 s versetzt) | gyzhor | CC0 |
 | rain_coast | [Outdoor Rain with Distant Ocean](https://freesound.org/s/571005/) | el_boss | CC0 |
+| rain_spring | [gentle steady spring rain city](https://freesound.org/s/852917/) | Garuda1982 | CC0 |
+| rain_near | [Rain and Rain Drops (Binaural Audio)](https://freesound.org/s/393535/) | FreeToUseSounds | CC0 |
 | rain_soft | Klangsammlung von [Moodist](https://github.com/remvze/moodist) | Pixabay / Freesound | Pixabay-Lizenz bzw. CC0 |
 | thunder_near_1 | [Close lightning strike 2018 07 07](https://freesound.org/s/434359/) | csengeri | CC0 |
 | thunder_near_2–3, thunder_far_5 | [Thunder](https://freesound.org/s/195259/) | Aidref | CC0 |
@@ -40,6 +42,6 @@ jeweils an den lautesten 4 Sekunden angeglichen.
 | thunder_mid_3, thunder_far_2–4 | [Thunder, dry distant rolling](https://freesound.org/s/717890/) | TRP | CC0 |
 
 Bezogen über die Open-Source-Projekte omarchy-ambient (CC0-Schnitte), still-sounds, Blanket und Moodist.
-Synthetische Klänge (Endlos-Regen, Regenrinne, tiefes und rosa Rauschen) erzeugt die App in Echtzeit.
+Synthetische Klänge (Endlos-Regen, Regenrinne, tiefes und rosa Rauschen, Klangteppich und Meeresatmen für die Atemübung) erzeugt die App in Echtzeit.
 
-Die Szenenbilder sind generativ gemalt (`tools/art/render.html`, mit Chromium gerendert) und gehören zur App.
+Das Regenfenster im Hintergrund ist ein eigener Shader (`ui/RainWindow.kt`, ab Android 13; davor ein daraus gerendertes Standbild). Die Szenenbilder sind generativ gemalt (`tools/art/render.html`, mit Chromium gerendert) und gehören zur App.
