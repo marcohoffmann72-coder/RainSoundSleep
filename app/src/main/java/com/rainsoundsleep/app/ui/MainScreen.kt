@@ -198,6 +198,7 @@ fun MainScreen(vm: MainViewModel) {
         flashEnabled = settings.showLightning && player.isPlaying, dim = backDim,
         // the calm pages barely show it: fewer pixels and frames there, kinder to the battery
         quality = if (tab == Tab.HOME) 0.6f else 0.45f, fps = if (tab == Tab.HOME) 30 else 20,
+        animated = settings.liveBackground,
     )
     Scaffold(
         containerColor = Color.Transparent,

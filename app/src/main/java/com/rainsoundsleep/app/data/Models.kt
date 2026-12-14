@@ -114,6 +114,8 @@ data class Settings(
     val breathCue: Boolean = true,
     /** what plays during a breathing exercise: 0 sound carpet, 1 sea, 2 soft rain, 3 my current mix */
     val breathSound: Int = 0,
+    /** rain on the window as a live animation (off: a still picture, saves battery) */
+    val liveBackground: Boolean = true,
 ) {
     fun toJson(): String = JSONObject().apply {
         put("fadeInSec", fadeInSec); put("fadeOutSec", fadeOutSec); put("defaultTimerMin", defaultTimerMin)
@@ -125,6 +127,7 @@ data class Settings(
         put("crossfeed", crossfeed); put("speakerMode", speakerMode); put("nightComp", nightComp)
         put("soundSpread", soundSpread.toDouble()); put("soundRoom", soundRoom.toDouble()); put("breathCue", breathCue)
         put("breathSound", breathSound)
+        put("liveBackground", liveBackground)
         put("soundRev", 2)
     }.toString()
 
@@ -159,6 +162,7 @@ data class Settings(
                     soundRoom = if (o.optInt("soundRev", 1) < 2) 0f else o.optDouble("soundRoom", 0.0).toFloat().coerceIn(0f, 1f),
                     breathCue = o.optBoolean("breathCue", true),
                     breathSound = o.optInt("breathSound", 0).coerceIn(0, 3),
+                    liveBackground = o.optBoolean("liveBackground", true),
                 )
             } catch (_: Exception) {
                 Settings()

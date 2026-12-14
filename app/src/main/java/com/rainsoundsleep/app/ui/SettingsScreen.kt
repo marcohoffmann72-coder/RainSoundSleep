@@ -113,6 +113,11 @@ fun SettingsScreen(settings: Settings, vm: MainViewModel, onCredits: () -> Unit,
                 SwitchRow("Helligkeit auf Minimum", "Der Bildschirm wird im Schlafmodus so dunkel wie möglich.", settings.sleepDim) { v ->
                     vm.updateSettings { it.copy(sleepDim = v) }
                 }
+                SwitchRow(
+                    "Lebendiger Hintergrund",
+                    "Regen läuft über die Scheibe. Aus: ein ruhiges Standbild – spart Akku und entlastet ältere Handys.",
+                    settings.liveBackground,
+                ) { v -> vm.updateSettings { it.copy(liveBackground = v) } }
                 SwitchRow("Blitze anzeigen", "Bei Gewitter leuchtet das Bild auf der Startseite kurz vor dem Donner auf (nie im Schlafmodus).", settings.showLightning) { v ->
                     vm.updateSettings { it.copy(showLightning = v) }
                 }

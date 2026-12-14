@@ -6,7 +6,7 @@ object Presets {
         Mix(
             id = "preset_landregen", name = "Sanfter Landregen", icon = "rain",
             description = "Ruhiger, voller Landregen",
-            volumes = mapOf("rain_spring" to 0.72f, "rain_roof" to 0.4f), liveliness = 0.4f,
+            volumes = mapOf("rain_spring" to 0.78f), liveliness = 0.4f,
         ),
         Mix(
             id = "preset_gewitternacht", name = "Gewitternacht", icon = "storm",

@@ -64,6 +64,7 @@ fun RainWindow(
     quality: Float = 0.6f,
     fps: Int = 30,
     orb: (() -> Orb?)? = null,
+    animated: Boolean = true,
 ) {
     val flash = remember { Animatable(0f) }
     LaunchedEffect(flashes, flashEnabled) {
@@ -83,7 +84,7 @@ fun RainWindow(
         }
     }
     val still = painterResource(R.drawable.rain_window_still)
-    if (Build.VERSION.SDK_INT >= 33 && !forceFallback) {
+    if (Build.VERSION.SDK_INT >= 33 && !forceFallback && animated) {
         val shader = remember { runCatching { RuntimeShader(RAIN_WINDOW_AGSL) }.getOrNull() }
         if (shader != null) {
             RainWindowShader(shader, still, modifier, playing, flash, dim, quality, fps, orb)
@@ -93,7 +94,7 @@ fun RainWindow(
     // older phones: the same window as a painted still, with falling rain in front
     Box(modifier.fillMaxSize().background(Color(0xFF070B16))) {
         Canvas(Modifier.fillMaxSize()) { drawStill(still, flash.value, 0f, orb?.invoke()) }
-        RainCanvas(Modifier.fillMaxSize(), playing = playing, density = 40, color = Color(0xFF9FB8E0))
+        if (animated) RainCanvas(Modifier.fillMaxSize(), playing = playing, density = 40, color = Color(0xFF9FB8E0))
         if (dim > 0f) Box(Modifier.fillMaxSize().background(Color(0xFF04070D).copy(alpha = dim.coerceIn(0f, 1f))))
     }
 }
