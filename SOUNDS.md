@@ -29,6 +29,7 @@ jeweils an den lautesten 4 Sekunden angeglichen.
 | rain_leaves | [Rain close up on leaves](https://freesound.org/s/874301/) (Mono; rechter Kanal 41 s versetzt) | gyzhor | CC0 |
 | rain_coast | [Outdoor Rain with Distant Ocean](https://freesound.org/s/571005/) | el_boss | CC0 |
 | rain_spring | [gentle steady spring rain city](https://freesound.org/s/852917/) | Garuda1982 | CC0 |
+| rain_warm | [Rain Loop 3](https://freesound.org/s/584943/) | richwise | CC0 |
 | rain_near | [Rain and Rain Drops (Binaural Audio)](https://freesound.org/s/393535/) | FreeToUseSounds | CC0 |
 | rain_soft | Klangsammlung von [Moodist](https://github.com/remvze/moodist) | Pixabay / Freesound | Pixabay-Lizenz bzw. CC0 |
 | thunder_near_1 | [Close lightning strike 2018 07 07](https://freesound.org/s/434359/) | csengeri | CC0 |

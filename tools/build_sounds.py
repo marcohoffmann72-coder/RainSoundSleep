@@ -48,6 +48,8 @@ LOOPS = [
     ("rain_coast", "fs-571005-rain-distant-ocean.ogg", dict(length=120)),
     # full, natural tonal balance (near pink, real low end): the warm core of the rain scenes
     ("rain_spring", "fs-852917-gentle-steady-spring-rain.ogg", dict(length=150, filter="highpass=f=35:poles=2")),
+    # warm and dark, very even (listener's pick in the second listening test)
+    ("rain_warm", "fs-584943-richwise-rain-loop-3.ogg", dict(length=150, filter="highpass=f=35:poles=2")),
     ("rain_near", "fs-393535-rain-drops-binaural.ogg", dict(length=150, filter="highpass=f=35:poles=2")),
     # --- atmosphere ---
     ("wind", "omarchy-wind.ogg", dict(length=90)),

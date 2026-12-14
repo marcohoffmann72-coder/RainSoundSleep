@@ -25,6 +25,7 @@ data class LayerDef(
 object SoundCatalog {
     val layers = listOf(
         LayerDef("rain_spring", "Frühlingsregen", "Ruhiger, gleichmäßiger Landregen – voll und natürlich, ohne harte Tropfen.", LayerCategory.RAIN, calibrationDb = 3f),
+        LayerDef("rain_warm", "Warmer Regen", "Dichter, dunkler, ganz gleichmäßiger Regen – weich wie ein Teppich.", LayerCategory.RAIN, calibrationDb = 3f),
         LayerDef("rain_near", "Regen ganz nah", "Binaural aufgenommen: weiche Tropfen rund um dich – am schönsten mit Kopfhörern.", LayerCategory.RAIN, calibrationDb = 0f),
         LayerDef("rain_roof", "Regen auf Ziegeldach", "Gleichmäßiger, warmer Landregen – der Klassiker zum Einschlafen.", LayerCategory.RAIN, calibrationDb = 0f),
         LayerDef("rain_window", "Regen am Fenster", "Tropfen prasseln an die halb offene Scheibe.", LayerCategory.RAIN, calibrationDb = 0f),

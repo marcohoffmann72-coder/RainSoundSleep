@@ -46,7 +46,7 @@ object Presets {
         Mix(
             id = "preset_tiefschlaf", name = "Tiefschlaf", icon = "moon",
             description = "Weicher Regen, wird zum Timer-Ende leiser und dunkler",
-            volumes = mapOf("rain_spring" to 0.65f, "rain_roof" to 0.35f, "synth_brown" to 0.2f),
+            volumes = mapOf("rain_warm" to 0.72f, "rain_spring" to 0.35f),
             liveliness = 0.15f, windDown = true,
         ),
         Mix(
@@ -84,7 +84,7 @@ object Presets {
         Mix(
             id = "preset_hafen", name = "Sicherer Hafen", icon = "harbor",
             description = "Für unruhige Gedanken: gleichmäßig, ohne Überraschungen",
-            volumes = mapOf("rain_spring" to 0.6f, "rain_near" to 0.3f, "rain_roof" to 0.25f),
+            volumes = mapOf("rain_warm" to 0.68f, "rain_spring" to 0.3f),
             liveliness = 0.08f, gentle = true,
         ),
     )

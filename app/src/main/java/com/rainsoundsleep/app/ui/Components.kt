@@ -125,7 +125,7 @@ fun layerIcon(id: String): ImageVector = when (id) {
     "birds" -> Icons.Rounded.Park
     "synth_bowl", "synth_pad" -> Icons.Rounded.Spa
     "synth_ocean" -> Icons.Rounded.Waves
-    "rain_spring" -> Icons.Rounded.WaterDrop
+    "rain_spring", "rain_warm" -> Icons.Rounded.WaterDrop
     "rain_near" -> Icons.Rounded.Headphones
     else -> Icons.Rounded.WaterDrop
 }
