@@ -145,8 +145,7 @@ fun DiaryScreen(entries: List<DiaryEntry>, nextAlarmRel: Int?, vm: MainViewModel
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 32.dp)) {
         item {
-            Box(Modifier.fillMaxWidth().height(200.dp)) {
-                SceneArt("night", Modifier.matchParentSize())
+            Box(Modifier.fillMaxWidth()) {
                 Column(Modifier.statusBarsPadding().padding(horizontal = 8.dp, vertical = 4.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Zurück", tint = Color.White) }
@@ -155,10 +154,10 @@ fun DiaryScreen(entries: List<DiaryEntry>, nextAlarmRel: Int?, vm: MainViewModel
                             Icon(Icons.Rounded.IosShare, "Als PDF exportieren", tint = if (entries.isNotEmpty()) Color.White else Rain.TextDim)
                         }
                     }
-                    Text("Schlaftagebuch", style = MaterialTheme.typography.displaySmall, color = Color.White, modifier = Modifier.padding(start = 12.dp))
-                    Text(
+                    PageHeader(
+                        "Deine Nächte", "Schlaftagebuch",
                         "1 Minute am Morgen – für Muster, Fortschritt und das Gespräch mit dem Arzt.",
-                        style = MaterialTheme.typography.bodyLarge, color = Color(0xFFD5E2F0), modifier = Modifier.padding(start = 12.dp),
+                        Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 20.dp),
                     )
                 }
             }

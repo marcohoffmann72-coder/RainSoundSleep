@@ -67,8 +67,7 @@ fun MixerScreen(player: PlayerState, masterVolume: Float, vm: MainViewModel) {
         item {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
                 Column(Modifier.weight(1f)) {
-                    Text("Mixer", style = MaterialTheme.typography.displaySmall)
-                    Text(mix.name, style = MaterialTheme.typography.bodyLarge, color = Rain.TextDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    PageHeader("Dein Klang", "Mixer", mix.name)
                 }
                 IconButton(
                     onClick = { vm.toggle() },

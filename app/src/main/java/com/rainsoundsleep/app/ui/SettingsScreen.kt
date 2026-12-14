@@ -1,5 +1,11 @@
 package com.rainsoundsleep.app.ui
 
+import androidx.compose.material3.Icon
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -42,9 +48,20 @@ fun SettingsScreen(settings: Settings, vm: MainViewModel, onCredits: () -> Unit,
     var confirmReset by remember { mutableStateOf(false) }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 32.dp)) {
         item {
-            Text("Mehr", style = MaterialTheme.typography.displaySmall, modifier = Modifier.padding(top = 8.dp, bottom = 8.dp))
-            FilledTonalButton(onClick = onFavorites, modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp)) {
-                Text("Favoriten verwalten")
+            PageHeader("Einstellungen", "Mehr", modifier = Modifier.padding(top = 16.dp, bottom = 16.dp))
+            Surface(
+                onClick = onFavorites, shape = CardShape, color = Rain.Card, border = BorderStroke(1.dp, Rain.Line),
+                modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp),
+            ) {
+                Row(Modifier.padding(horizontal = 18.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Rounded.Favorite, null, tint = Color(0xFFFF8FA3))
+                    Spacer(Modifier.width(14.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text("Favoriten verwalten", style = MaterialTheme.typography.titleMedium)
+                        Text("Umbenennen, sortieren, löschen", style = MaterialTheme.typography.bodyMedium, color = Rain.TextDim)
+                    }
+                    Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = Rain.TextDim)
+                }
             }
         }
         item {

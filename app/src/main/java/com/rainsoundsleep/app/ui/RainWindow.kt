@@ -9,7 +9,9 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -17,23 +19,40 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.ShaderBrush
-import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
+import com.rainsoundsleep.app.R
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
 import kotlin.random.Random
 
+/** The breathing drop: centre (0…1 of the screen), radius (part of the shorter side) and its colour. */
+class Orb(val x: Float, val y: Float, val radius: Float, val color: Color)
+
 /**
  * The app's backdrop: a window pane at night with rain on it. Drops cling to the glass and slowly
  * evaporate, bigger ones run down in little jerks and leave a wet trail; every drop is a tiny lens that
  * shows the blurred lights of the sleeping town behind it sharp and upside down. Lightning lights up
- * the sky behind the glass. Drawn by a shader on Android 13+, painted rain on older phones.
+ * the sky behind the glass. Drawn by a shader on Android 13+, a painted still on older phones.
  *
- * [playing]: more drops run while the rain plays. [dim]: darkens it behind text-heavy pages.
+ * Performance: the shader is rendered at [quality] of the screen resolution (the picture is soft by
+ * nature, so 0.5–0.75 looks the same) and at [fps] frames a second; a calm page needs fewer.
+ * [dim] darkens it behind text-heavy pages. [orb]: the breathing drop, read on every frame.
  */
 @Composable
 fun RainWindow(
@@ -42,62 +61,11 @@ fun RainWindow(
     flashes: Flow<Float>? = null,
     flashEnabled: Boolean = true,
     dim: Float = 0f,
+    quality: Float = 0.6f,
+    fps: Int = 30,
+    orb: (() -> Orb?)? = null,
 ) {
-    if (Build.VERSION.SDK_INT >= 33 && !forceFallback) {
-        val shader = remember { runCatching { RuntimeShader(RAIN_WINDOW_AGSL) }.getOrNull() }
-        if (shader != null) {
-            RainWindowShader(shader, modifier, playing, flashes, flashEnabled, dim)
-            return
-        }
-    }
-    // older phones: the same window as a painted still, with falling rain in front
-    Box(modifier.fillMaxSize().background(Color(0xFF070B16))) {
-        StillWindow()
-        RainCanvas(Modifier.fillMaxSize(), playing = playing, density = 45, color = Color(0xFF9FB8E0))
-        if (flashes != null) LightningOverlay(flashes, enabled = flashEnabled, modifier = Modifier.fillMaxSize())
-        if (dim > 0f) Box(Modifier.fillMaxSize().background(Color(0xFF04070D).copy(alpha = dim.coerceIn(0f, 1f))))
-    }
-}
-
-/** Robolectric (screenshots) cannot run shaders. */
-internal var forceFallback = false
-
-@Composable
-private fun StillWindow() {
-    androidx.compose.foundation.Image(
-        androidx.compose.ui.res.painterResource(com.rainsoundsleep.app.R.drawable.rain_window_still), null,
-        Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-    )
-}
-
-@RequiresApi(33)
-@Composable
-private fun RainWindowShader(
-    shader: RuntimeShader,
-    modifier: Modifier,
-    playing: Boolean,
-    flashes: Flow<Float>?,
-    flashEnabled: Boolean,
-    dim: Float,
-) {
-    val brush = remember(shader) { ShaderBrush(shader) }
-    var time by remember { mutableFloatStateOf(0f) }
-    val rain by animateFloatAsState(if (playing) 0.85f else 0.4f, tween(4000), label = "rain")
     val flash = remember { Animatable(0f) }
-    LaunchedEffect(Unit) {
-        // about 30 frames a second is plenty for rain on glass and kind to the battery
-        var start = 0L
-        var last = 0L
-        while (true) {
-            withFrameNanos { now ->
-                if (start == 0L) start = now
-                if (now - last >= 32_000_000L) {
-                    last = now
-                    time = ((now - start) / 1e9).toFloat() % 3000f
-                }
-            }
-        }
-    }
     LaunchedEffect(flashes, flashEnabled) {
         if (flashes == null || !flashEnabled) return@LaunchedEffect
         flashes.collect { intensity ->
@@ -114,27 +82,121 @@ private fun RainWindowShader(
             }
         }
     }
-    val still = androidx.compose.ui.res.painterResource(com.rainsoundsleep.app.R.drawable.rain_window_still)
-    Canvas(modifier.fillMaxSize()) {
-        if (!drawContext.canvas.nativeCanvas.isHardwareAccelerated) {
-            // shaders need the GPU (a software canvas would throw): show the painted still instead
-            with(still) {
-                val sc = maxOf(size.width / intrinsicSize.width, size.height / intrinsicSize.height)
-                val w = intrinsicSize.width * sc
-                val h = intrinsicSize.height * sc
-                translate((size.width - w) / 2f, (size.height - h) / 2f) { draw(androidx.compose.ui.geometry.Size(w, h)) }
-            }
-            if (flash.value > 0.001f) drawRect(Color(0xFFDDE6FF).copy(alpha = flash.value * 0.5f))
-            if (dim > 0f) drawRect(Color(0xFF04070D).copy(alpha = dim.coerceIn(0f, 1f)))
-            return@Canvas
+    val still = painterResource(R.drawable.rain_window_still)
+    if (Build.VERSION.SDK_INT >= 33 && !forceFallback) {
+        val shader = remember { runCatching { RuntimeShader(RAIN_WINDOW_AGSL) }.getOrNull() }
+        if (shader != null) {
+            RainWindowShader(shader, still, modifier, playing, flash, dim, quality, fps, orb)
+            return
         }
-        shader.setFloatUniform("iResolution", size.width, size.height)
-        shader.setFloatUniform("iTime", time + 40f)
-        shader.setFloatUniform("rainAmount", rain)
-        shader.setFloatUniform("flash", flash.value)
-        shader.setFloatUniform("fogAmount", 1f)
-        drawRect(brush)
-        if (dim > 0f) drawRect(Color(0xFF04070D).copy(alpha = dim.coerceIn(0f, 1f)))
+    }
+    // older phones: the same window as a painted still, with falling rain in front
+    Box(modifier.fillMaxSize().background(Color(0xFF070B16))) {
+        Canvas(Modifier.fillMaxSize()) { drawStill(still, flash.value, 0f, orb?.invoke()) }
+        RainCanvas(Modifier.fillMaxSize(), playing = playing, density = 40, color = Color(0xFF9FB8E0))
+        if (dim > 0f) Box(Modifier.fillMaxSize().background(Color(0xFF04070D).copy(alpha = dim.coerceIn(0f, 1f))))
+    }
+}
+
+/** Robolectric (screenshots) cannot run shaders. */
+internal var forceFallback = false
+
+/** The painted still (cropped to fill), lightning, dimming and a painted breathing drop. */
+private fun DrawScope.drawStill(still: Painter, flash: Float, dim: Float, orb: Orb?) {
+    with(still) {
+        val sc = maxOf(size.width / intrinsicSize.width, size.height / intrinsicSize.height)
+        val w = intrinsicSize.width * sc
+        val h = intrinsicSize.height * sc
+        translate((size.width - w) / 2f, (size.height - h) / 2f) { draw(androidx.compose.ui.geometry.Size(w, h)) }
+    }
+    if (flash > 0.001f) drawRect(Color(0xFFDDE6FF).copy(alpha = flash * 0.5f))
+    if (dim > 0f) drawRect(Color(0xFF04070D).copy(alpha = dim.coerceIn(0f, 1f)))
+    if (orb != null && orb.radius > 0f) {
+        val c = Offset(orb.x * size.width, orb.y * size.height)
+        val r = orb.radius * size.minDimension
+        drawCircle(Brush.radialGradient(listOf(orb.color.copy(alpha = 0.28f), Color.Transparent), c, r * 1.9f), r * 1.9f, c)
+        drawCircle(
+            Brush.radialGradient(
+                listOf(orb.color.copy(alpha = 0.10f), orb.color.copy(alpha = 0.22f), orb.color.copy(alpha = 0.45f)), c, r,
+            ),
+            r, c,
+        )
+        drawCircle(orb.color.copy(alpha = 0.8f), r, c, style = Stroke(r * 0.025f))
+        drawCircle(Color.White.copy(alpha = 0.5f), r * 0.07f, Offset(c.x - r * 0.6f, c.y - r * 0.62f))
+    }
+}
+
+@RequiresApi(33)
+@Composable
+private fun RainWindowShader(
+    shader: RuntimeShader,
+    still: Painter,
+    modifier: Modifier,
+    playing: Boolean,
+    flash: Animatable<Float, *>,
+    dim: Float,
+    quality: Float,
+    fps: Int,
+    orb: (() -> Orb?)?,
+) {
+    val brush = remember(shader) { ShaderBrush(shader) }
+    var time by remember { mutableFloatStateOf(0f) }
+    val rain by animateFloatAsState(if (playing) 0.85f else 0.4f, tween(4000), label = "rain")
+    LaunchedEffect(fps) {
+        val frameNs = 1_000_000_000L / fps.coerceIn(5, 60) - 2_000_000L
+        var start = 0L
+        var last = 0L
+        while (true) {
+            withFrameNanos { now ->
+                if (start == 0L) start = now
+                if (now - last >= frameNs) {
+                    last = now
+                    time = ((now - start) / 1e9).toFloat() % 3000f
+                }
+            }
+        }
+    }
+    BoxWithConstraints(modifier.fillMaxSize()) {
+        // rendered small into its own layer and scaled up: a quarter to half of the pixels to shade
+        val q = quality.coerceIn(0.3f, 1f)
+        val wPx = constraints.maxWidth.toFloat()
+        val hPx = constraints.maxHeight.toFloat()
+        val density = LocalDensity.current
+        val sw = (wPx * q).toInt().coerceAtLeast(1)
+        val sh = (hPx * q).toInt().coerceAtLeast(1)
+        Canvas(
+            Modifier.align(Alignment.TopStart)
+                .size(with(density) { sw.toDp() }, with(density) { sh.toDp() })
+                .graphicsLayer {
+                    scaleX = wPx / sw
+                    scaleY = hPx / sh
+                    transformOrigin = TransformOrigin(0f, 0f)
+                    compositingStrategy = CompositingStrategy.Offscreen
+                },
+        ) {
+            val o = orb?.invoke()
+            if (!drawContext.canvas.nativeCanvas.isHardwareAccelerated) {
+                // shaders need the GPU (a software canvas would throw): the painted still instead
+                drawStill(still, flash.value, dim, o)
+                return@Canvas
+            }
+            shader.setFloatUniform("iResolution", size.width, size.height)
+            shader.setFloatUniform("iTime", time + 40f)
+            shader.setFloatUniform("rainAmount", rain)
+            shader.setFloatUniform("flash", flash.value)
+            shader.setFloatUniform("fogAmount", 1f)
+            if (o != null) {
+                shader.setFloatUniform("orbCenter", o.x, o.y)
+                shader.setFloatUniform("orbRadius", o.radius)
+                shader.setFloatUniform("orbTint", o.color.red, o.color.green, o.color.blue)
+            } else {
+                shader.setFloatUniform("orbRadius", 0f)
+                shader.setFloatUniform("orbCenter", 0.5f, 0.5f)
+                shader.setFloatUniform("orbTint", 0f, 0f, 0f)
+            }
+            drawRect(brush)
+            if (dim > 0f) drawRect(Color(0xFF04070D).copy(alpha = dim.coerceIn(0f, 1f)))
+        }
     }
 }
 
@@ -144,6 +206,10 @@ uniform float iTime;
 uniform float rainAmount;
 uniform float flash;
 uniform float fogAmount;
+// the breathing drop: centre (0..1 of the screen), radius (part of the shorter side, 0 = none), colour
+uniform float2 orbCenter;
+uniform float orbRadius;
+uniform float3 orbTint;
 
 float h11(float p) { p = fract(p * 0.1031); p *= p + 33.33; p *= p + p; return fract(p); }
 float h21(float2 p) { float3 p3 = fract(float3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
@@ -161,7 +227,7 @@ float3 scene(float2 q, float blur, float aspect) {
     float mr = length(md);
     c += float3(0.85, 0.82, 0.75) * (1.0 - smoothstep(mix(0.014, 0.030, blur), mix(0.019, 0.075, blur), mr)) * mix(0.9, 0.25, blur);
     c += float3(0.30, 0.34, 0.45) * exp(-mr * 7.0) * 0.30;
-    for (int i = 0; i < 26; i++) {
+    for (int i = 0; i < 18; i++) {
         float fi = float(i);
         float hy = h11(fi * 7.31 + 1.7);
         float2 p = float2(h11(fi * 3.17 + 0.5), 0.30 + 0.66 * sqrt(hy));
@@ -177,9 +243,7 @@ float3 scene(float2 q, float blur, float aspect) {
         float energy = mix(2.2, 0.32, blur) * (0.35 + 0.65 * h11(fi * 6.1 + 3.3));
         // bokeh discs are a little brighter at the rim, like a real lens
         float rim = mix(1.0, 0.75 + 0.45 * smoothstep(r * 0.3, r, dist), blur);
-        c += lc * disc * energy * rim * 0.45;
-        // a faint halo around each light
-        c += lc * exp(-dist / (r * 2.6 + 0.01)) * 0.035 * size;
+        c += lc * disc * energy * rim * 0.5;
     }
     // rain falling outside, caught in the light
     float2 rq = float2(q.x * aspect * 90.0, q.y * 3.0);
@@ -272,6 +336,32 @@ half4 main(float2 fragCoord) {
     c = mix(c, c + float3(0.025, 0.032, 0.05), fog * 0.6);
     // lightning lights up the whole sky behind the glass
     c += float3(0.55, 0.60, 0.80) * flash * (0.35 + 0.65 * (1.0 - q.y)) * (0.7 + 0.3 * fog);
+    // the breathing drop: a big lens of water on the glass, lit from inside by the colour of the breath
+    if (orbRadius > 0.0) {
+        float R = orbRadius * min(iResolution.x, iResolution.y);
+        float2 od = (fragCoord - orbCenter * iResolution) / R;
+        float rr = length(od);
+        float aa = 1.5 / R;
+        if (rr < 1.0 + aa) {
+            float z = sqrt(max(1.0 - rr * rr, 0.0));
+            // inside: the world upside down and sharp, gathered and brightened by the lens
+            float2 sq = orbCenter - od * (R / iResolution) * 0.75;
+            float3 inner = scene(sq, 0.12, aspect) * 1.5;
+            inner += orbTint * (0.10 + 0.55 * (1.0 - z) * (1.0 - z));
+            inner += orbTint * 0.10 * z;
+            // light gathers at the bottom of a drop
+            inner += orbTint * 0.30 * smoothstep(-0.1, 0.9, od.y) * z;
+            float3 nrm = float3(od, z);
+            float spec = pow(max(dot(nrm, normalize(float3(-0.45, -0.6, 0.66))), 0.0), 48.0);
+            inner += float3(1.0, 1.0, 1.0) * spec * 0.9;
+            inner += float3(0.9, 0.95, 1.0) * pow(max(dot(nrm, normalize(float3(0.4, 0.7, 0.6))), 0.0), 12.0) * 0.12;
+            float ring = smoothstep(0.90, 0.995, rr) * (1.0 - smoothstep(1.0 - aa, 1.0 + aa, rr));
+            inner += orbTint * ring * 0.55;
+            c = mix(inner, c, smoothstep(1.0 - aa, 1.0 + aa, rr));
+        }
+        float ox = max(rr - 1.0, 0.0);
+        c += orbTint * exp(-ox * 3.2) * 0.22 * step(1.0, rr);
+    }
     // vignette
     float2 v = q - 0.5;
     c *= 1.0 - 0.55 * dot(v, v);

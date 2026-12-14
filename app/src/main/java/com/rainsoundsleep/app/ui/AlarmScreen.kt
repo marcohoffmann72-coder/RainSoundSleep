@@ -158,17 +158,12 @@ fun AlarmScreen(alarms: List<Alarm>, snooze: Snooze?, settings: Settings, vm: Ma
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 28.dp)) {
         item {
-            Box(Modifier.fillMaxWidth().height(230.dp)) {
-                SceneArt("night", Modifier.matchParentSize())
-                Column(Modifier.statusBarsPadding().padding(20.dp)) {
-                    Text("Wecker", style = MaterialTheme.typography.displaySmall, color = Color.White)
-                    Text(
-                        next?.let { "Nächster Wecker ${weekdayAndTime(it.second)} · ${untilText(it.second, now)}" }
-                            ?: "Kein Wecker aktiv",
-                        style = MaterialTheme.typography.bodyLarge, color = Color(0xFFD5E2F0),
-                    )
-                }
-            }
+            PageHeader(
+                "Sanft aufwachen", "Wecker",
+                next?.let { "Nächster Wecker ${weekdayAndTime(it.second)} · ${untilText(it.second, now)}" } ?: "Kein Wecker aktiv",
+                Modifier.statusBarsPadding().padding(start = 24.dp, end = 24.dp, top = 28.dp, bottom = 20.dp),
+                accent = Rain.Bolt,
+            )
         }
         item { PermissionHints(pad) }
         if (snooze != null && snooze.at > now) {
@@ -426,7 +421,7 @@ private fun PermissionHints(modifier: Modifier) {
     }
     list.forEach { h ->
         Surface(
-            shape = CardShape, color = Color(0xFF2A2116), border = BorderStroke(1.dp, Rain.Bolt.copy(alpha = 0.35f)),
+            shape = CardShape, color = Color(0xB3221C14), border = BorderStroke(1.dp, Rain.Bolt.copy(alpha = 0.30f)),
             modifier = modifier.padding(top = 10.dp),
         ) {
             Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {

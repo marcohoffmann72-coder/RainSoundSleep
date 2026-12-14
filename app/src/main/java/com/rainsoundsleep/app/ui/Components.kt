@@ -60,6 +60,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
+import androidx.compose.ui.unit.sp
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -402,4 +403,27 @@ fun RainSlider(
             }
         },
     )
+}
+
+/**
+ * The head of every page: a small, spaced line in the accent colour, a large light title and one
+ * calm sentence. No picture – the rain on the window behind is the picture.
+ */
+@Composable
+fun PageHeader(eyebrow: String, title: String, subtitle: String? = null, modifier: Modifier = Modifier, accent: Color = Rain.DropSoft) {
+    Column(modifier) {
+        Text(
+            eyebrow.uppercase(), color = accent.copy(alpha = 0.9f),
+            style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 2.6.sp),
+        )
+        Text(
+            title, color = Color.White,
+            style = MaterialTheme.typography.displaySmall.copy(
+                fontSize = 40.sp, lineHeight = 46.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Light, letterSpacing = (-1).sp,
+            ),
+        )
+        if (subtitle != null) {
+            Text(subtitle, style = MaterialTheme.typography.bodyLarge, color = Rain.Text.copy(alpha = 0.72f))
+        }
+    }
 }
